@@ -54,13 +54,33 @@ def embed_document(text: str) -> list[float]:
 
     Raises ValueError if the text is empty.
     """
-    windows = _windows(text)
-    if not windows:
-        raise ValueError("embed_document() needs non-empty text")
-    vectors = np.asarray(embed([w for w, _ in windows]))
-    weights = np.asarray([n for _, n in windows], dtype=float)
-    pooled = (vectors * weights[:, None]).sum(axis=0) / weights.sum()
-    return (pooled / np.linalg.norm(pooled)).tolist()
+    return embed_documents([text])[0]
+
+
+def embed_documents(texts: list[str]) -> list[list[float]]:
+    """embed_document() for many texts at once, with the same results.
+
+    Windows from all texts are embedded together in batches, which is much
+    faster than one text at a time (used to embed the FNN training set).
+    Raises ValueError naming the first empty text.
+    """
+    if isinstance(texts, str):
+        raise TypeError("embed_documents() takes a list of strings")
+    per_text = [_windows(t) for t in texts]
+    for i, windows in enumerate(per_text):
+        if not windows:
+            raise ValueError(f"embed_document() needs non-empty text (text {i} is empty)")
+    flat = [w for windows in per_text for w, _ in windows]
+    vectors = np.asarray(embed(flat)) if flat else np.empty((0, 0))
+
+    pooled, start = [], 0
+    for windows in per_text:
+        block = vectors[start : start + len(windows)]
+        start += len(windows)
+        weights = np.asarray([n for _, n in windows], dtype=float)
+        mean = (block * weights[:, None]).sum(axis=0) / weights.sum()
+        pooled.append((mean / np.linalg.norm(mean)).tolist())
+    return pooled
 
 
 def _window_tokens() -> int:

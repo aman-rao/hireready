@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 # (same approach as app/rag/__init__.py).
 load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
-from app.encoders.embed import embed, embed_document, pooling_description  # noqa: E402
+from app.encoders.embed import embed, embed_document, embed_documents, pooling_description  # noqa: E402
 from app.encoders.models import (  # noqa: E402
     EMBEDDING_MODEL,
     RERANKER_MODEL,
@@ -24,6 +24,7 @@ __all__ = [
     "RERANKER_MODEL",
     "embed",
     "embed_document",
+    "embed_documents",
     "embedding_dimension",
     "get_embedder",
     "get_reranker",
