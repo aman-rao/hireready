@@ -32,3 +32,4 @@ langfuse==5.2.0
 
 # Dev
 pytest==9.2.0
+httpx==0.28.1  # FastAPI's TestClient needs it (tests/test_api.py)

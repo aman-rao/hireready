@@ -1,0 +1,35 @@
+@import "tailwindcss";
+
+/* HireReady design tokens (match the wireframes). Use as bg-brand, text-muted, font-display… */
+@theme {
+  --color-ink: #111827;
+  --color-body: #374151;
+  --color-muted: #4b5563;
+  --color-line: #e3e6eb;
+  --color-field: #b8c0cc;
+  --color-ground: #f6f7f9;
+  --color-subtle: #f0f2f5;
+  --color-brand: #2457d6;
+  --color-brand-dark: #173e99;
+  --color-brand-soft: #e6eefc;
+  --color-gap: #8a3605;
+  --color-gap-line: #c2570c;
+  --color-gap-soft: #fff4eb;
+  --color-tag: #1f2937;
+
+  --font-sans: var(--font-inter), system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: var(--font-space-grotesk), var(--font-inter), system-ui, sans-serif;
+}
+
+html { background: var(--color-ground); color: var(--color-ink); }
+
+:focus-visible { outline: 3px solid var(--color-brand); outline-offset: 2px; border-radius: 6px; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  header, .no-print { display: none !important; }
+  html, body { background: white; }
+}
