@@ -1,0 +1,124 @@
+{
+  "labels": [
+    "Accountant",
+    "Advocate",
+    "Agriculture",
+    "Apparel",
+    "Architecture",
+    "Arts",
+    "Automobile",
+    "Aviation",
+    "BPO",
+    "Banking",
+    "Blockchain",
+    "Building and Construction",
+    "Business Analyst",
+    "Civil Engineer",
+    "Consultant",
+    "Data Science",
+    "Database",
+    "Designing",
+    "DevOps",
+    "Digital Media",
+    "DotNet Developer",
+    "ETL Developer",
+    "Education",
+    "Electrical Engineering",
+    "Finance",
+    "Food and Beverages",
+    "Health and Fitness",
+    "Human Resources",
+    "Information Technology",
+    "Java Developer",
+    "Management",
+    "Mechanical Engineer",
+    "Network Security Engineer",
+    "Operations Manager",
+    "PMO",
+    "Public Relations",
+    "Python Developer",
+    "React Developer",
+    "SAP Developer",
+    "SQL Developer",
+    "Sales",
+    "Testing",
+    "Web Designing"
+  ],
+  "model": {
+    "class": "RoleClassifier",
+    "input_dim": 384,
+    "n_classes": 43,
+    "dropout": 0.3
+  },
+  "features": {
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "pooling": "windows of 254 tokens, 32 overlap, token-weighted mean, L2-normalised",
+    "text_prep": "normalize_text + drop non-alphanumeric lines"
+  },
+  "training": {
+    "config": {
+      "learning_rate": 0.0003,
+      "weight_decay": 0.001,
+      "label_smoothing": 0.1,
+      "batch_size": 64,
+      "max_epochs": 200,
+      "patience": 10,
+      "dropout": 0.3,
+      "standardize": true,
+      "class_weights": false,
+      "seed": 42
+    },
+    "best_epoch": 28,
+    "epochs_run": 38,
+    "best": {
+      "epoch": 28,
+      "train_loss": 1.1257699939629513,
+      "val_loss": 1.4828094202665492,
+      "val_accuracy": 0.7591377694470478,
+      "val_macro_f1": 0.7612560925097553
+    }
+  },
+  "data": {
+    "dataset": "Resum\u00e9Atlas (raw text), MIT licence, arXiv:2406.18125",
+    "dataset_url": "https://media.githubusercontent.com/media/noran-mohamed/Resume-Classification-Dataset/53db09770ccb661a49fb2c3970ec7b2e83e5fe51/Dataset.csv",
+    "dataset_sha256": "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057",
+    "cleaning": {
+      "raw": 13389,
+      "short": 11,
+      "label_conflicts": 381,
+      "exact_duplicates": 1129,
+      "near_duplicates": 1072,
+      "near_duplicate_label_conflicts": 121,
+      "small_class_rows": 0,
+      "final": 10675
+    },
+    "split_sizes": {
+      "train": 8540,
+      "validation": 1067,
+      "test": 1068
+    },
+    "settings": {
+      "dataset_sha256": "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057",
+      "min_text_chars": 200,
+      "near_dup_cosine": 0.95,
+      "min_class_size": 30,
+      "split": [
+        0.8,
+        0.1,
+        0.1
+      ],
+      "seed": 42
+    }
+  },
+  "test_metrics": {
+    "accuracy": 0.7191011235955056,
+    "macro_f1": 0.7239502082828673,
+    "weighted_f1": 0.7142551143784535,
+    "n": 1068,
+    "top3_accuracy": 0.8764044943820225,
+    "ece": 0.04520696559258168,
+    "mean_confidence": 0.6738941669464111
+  },
+  "created": "2026-11-30",
+  "torch_version": "2.15.0"
+}
