@@ -1,0 +1,25 @@
+Machine Learning Engineer
+
+About the role
+We're looking for a Machine Learning Engineer to build, deploy and operate models that power
+personalisation and fraud detection for millions of users. You'll work with data scientists and
+platform engineers to take models from prototype to reliable production services.
+
+What you'll do
+- Train and evaluate deep learning models for ranking, NLP and anomaly detection.
+- Build and maintain training and inference pipelines and real-time model-serving APIs.
+- Own model monitoring: data drift, performance regressions and alerting.
+- Improve our MLOps tooling: CI/CD for models, a feature store and the model registry.
+
+Requirements
+- 2+ years of experience building machine learning systems in production.
+- Strong Python and solid software engineering practices (testing, code review, Git).
+- Deep learning experience with PyTorch or TensorFlow.
+- Experience serving models through REST APIs.
+- Docker and Kubernetes.
+- MLOps practices: experiment tracking, model versioning, monitoring.
+
+Nice to have
+- AWS (SageMaker, S3, ECS).
+- System design for low-latency, high-throughput services.
+- Spark or other distributed data processing.

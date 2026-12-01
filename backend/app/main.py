@@ -6,8 +6,10 @@ Run from backend/:  uvicorn app.main:app --reload
 import logging
 import os
 import uuid
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -20,7 +22,22 @@ from app.schemas import (
 
 log = logging.getLogger(__name__)
 
-app = FastAPI(title="HireReady API")
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    # Load the encoder models and the FNN now, so the first user doesn't wait for them.
+    if not (svc.MOCK_A and svc.MOCK_B):
+        from app.encoders import warm_up
+
+        await run_in_threadpool(warm_up)
+    if not svc.MOCK_A:
+        from app.fnn import load_fit_model
+
+        await run_in_threadpool(load_fit_model)
+    yield
+
+
+app = FastAPI(title="HireReady API", lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=(os.getenv("CORS_ORIGINS") or "http://localhost:3000").split(","),
@@ -32,6 +49,7 @@ app.add_middleware(
 SESSIONS: dict[str, dict] = {}
 
 MAX_UPLOAD = 5 * 1024 * 1024
+MAX_ANSWER_CHARS = 6000  # about 1,000 words, far more than a spoken answer; bounds LLM cost
 ALLOWED = (".pdf", ".docx", ".txt")
 
 
@@ -63,6 +81,12 @@ async def llm_error(_: Request, exc: Exception):
     log.exception("LLM call failed")
     return JSONResponse(status_code=503, content={
         "detail": "The interviewer is temporarily unavailable. Please try again in a moment."})
+
+
+@app.exception_handler(svc.DocumentError)
+async def document_error(_: Request, exc: Exception):
+    # A's parser writes these messages for the user (e.g. "This PDF has no selectable text...").
+    return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
 def _get(session_id: str) -> dict:
@@ -102,8 +126,10 @@ async def create_session(
     else:
         raise HTTPException(422, "Upload your resume or paste its text.")
 
-    candidate, job = svc.parse_documents(data, filename, jd_text)
-    fit = svc.predict_fit(candidate)
+    # Parsing (LLM calls) and the FNN are slow and blocking; run them off the event loop
+    # so other requests aren't frozen meanwhile.
+    candidate, job = await run_in_threadpool(svc.parse_documents, data, filename, jd_text)
+    fit = await run_in_threadpool(svc.predict_fit, candidate)
     gap = svc.compute_skill_gap(candidate, job)
 
     sid = uuid.uuid4().hex
@@ -131,6 +157,9 @@ def post_answer(session_id: str, body: AnswerIn):
     state = _get(session_id)
     if not body.answer.strip():
         raise HTTPException(422, "Type an answer before submitting. A partial answer still earns credit.")
+    if len(body.answer) > MAX_ANSWER_CHARS:
+        raise HTTPException(422, f"Your answer is too long. Keep it under {MAX_ANSWER_CHARS:,} characters, "
+                                 "about what you'd say in a few minutes.")
     try:
         return svc.submit_answer(state, body.question_id, body.answer)
     except ValueError as e:

@@ -4,6 +4,7 @@ Kept here rather than in schemas.py because only the agent uses it.
 Fields beyond spec 7.5 are marked "added".
 """
 
+import threading
 from typing import Literal, TypedDict
 
 from app.schemas import (
@@ -19,6 +20,20 @@ from app.schemas import (
 )
 
 QuestionType = Literal["technical", "behavioral"]
+
+_locks: dict[str, threading.Lock] = {}
+_locks_guard = threading.Lock()
+
+
+def session_lock(session_id: str) -> threading.Lock:
+    """One lock per session, so concurrent requests for the same session run one at a time.
+
+    The API runs requests in parallel threads. Without this, two GET /question
+    calls arriving together (e.g. a page refresh during prefetch) could both
+    generate a question, leaving the session with two unanswered questions.
+    """
+    with _locks_guard:
+        return _locks.setdefault(session_id, threading.Lock())
 
 
 class Topic(TypedDict):

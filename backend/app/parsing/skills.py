@@ -135,15 +135,29 @@ def _variants(name: str) -> list[str]:
     return [k for k in dict.fromkeys(out) if k]
 
 
+ALTERNATIVE_SEP = " or "  # "PyTorch or TensorFlow": the job accepts either skill
+
+
+def alternatives(skill: str) -> list[str]:
+    """The skills an entry accepts: ["PyTorch", "TensorFlow"] for "PyTorch or TensorFlow", else [skill]."""
+    return [p.strip() for p in re.split(r"\s+or\s+", skill, flags=re.IGNORECASE) if p.strip()]
+
+
 def normalize_skill(name: str) -> list[str]:
     """Canonical name(s) for one extracted skill.
 
     Usually one name; a phrase like "Data Structures and Algorithms" gives two.
-    Unknown skills keep their spelling; all-lowercase ones are capitalised.
+    Alternatives stay one entry with each part normalised: "pytorch or TF" ->
+    ["PyTorch or TF"]. Unknown skills keep their spelling; all-lowercase ones
+    are capitalised.
     """
     name = " ".join(name.split())
     if not name:
         return []
+    parts = alternatives(name)
+    if len(parts) > 1:
+        canonical = dedupe([c for part in parts for c in normalize_skill(part)])
+        return [ALTERNATIVE_SEP.join(canonical)] if len(canonical) > 1 else canonical
     for key in _variants(name):
         if key in EXPANSIONS:
             return list(EXPANSIONS[key])

@@ -114,6 +114,37 @@ def test_empty_answer_scores_one_without_llm():
     assert submit_answer(state, q.id, "   ").score == 1
 
 
+def test_concurrent_next_question_creates_one_question(monkeypatch):
+    import threading
+    import time
+
+    def slow_retrieve(*args, **kwargs):
+        time.sleep(0.2)  # widen the race window, like a real retrieval + LLM call
+        return fake_retrieve(*args, **kwargs)
+
+    monkeypatch.setattr(graph, "retrieve", slow_retrieve)
+    state = make_state()
+    results = []
+    threads = [threading.Thread(target=lambda: results.append(next_question(state))) for _ in range(3)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(state["asked"]) == 1
+    assert len({q.id for q in results}) == 1
+
+
+def test_report_is_cached_until_another_answer():
+    state = make_state(max_questions=3)
+    q = next_question(state)
+    submit_answer(state, q.id, STRONG)
+    first = build_report(state)
+    assert build_report(state) is first  # page reload: no new LLM call
+    q2 = next_question(state)
+    submit_answer(state, q2.id, STRONG)
+    assert len(build_report(state).per_question) == 2
+
+
 def test_retrieval_failure_does_not_stop_interview(monkeypatch):
     def broken(*args, **kwargs):
         raise RuntimeError("chroma not built")

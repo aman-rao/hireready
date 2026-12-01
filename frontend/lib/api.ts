@@ -10,7 +10,8 @@ export interface SkillGap { matched: string[]; missing: string[]; extra: string[
 export interface Chunk {
   id: string; text: string; source: string; score: number;
   // score is a cross-encoder logit (can be negative), not 0-1.
-  metadata: { kind?: "question" | "doc"; skill?: string; pre_rerank_rank?: number; [k: string]: unknown };
+  // pre_rerank_rank / rank: 1-based position in its search before / after reranking.
+  metadata: { kind?: "question" | "doc"; skill?: string; pre_rerank_rank?: number; rank?: number; [k: string]: unknown };
 }
 export interface Question {
   id: string; text: string; type: InterviewType; skill?: string | null;

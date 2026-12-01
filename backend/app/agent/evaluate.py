@@ -5,9 +5,10 @@ from pydantic import BaseModel, Field, field_validator
 from app.agent import prompts
 from app.agent.llm import complete_json
 from app.agent.rubric import format_rubric
-from app.agent.state import InterviewState
+from app.agent.state import InterviewState, session_lock
 from app.schemas import Chunk, Feedback, Question
 
+MAX_POINTS = 3  # strengths / improvements shown per answer, so the feedback screen stays readable
 
 class _EvalOut(BaseModel):
     score: int = Field(ge=1, le=5)
@@ -61,21 +62,29 @@ def evaluate(question: Question, answer: str, context: list[Chunk]) -> Feedback:
         fake=lambda: _fake_eval(question, answer),
         effort="medium",  # grading needs more care than question writing
     )
-    return Feedback(question_id=question.id, **out.model_dump())
+    return Feedback(
+        question_id=question.id,
+        score=out.score,
+        strengths=out.strengths[:MAX_POINTS],
+        improvements=out.improvements[:MAX_POINTS],
+        model_answer_outline=out.model_answer_outline,
+    )
 
 
 def submit_answer(state: InterviewState, question_id: str, answer: str) -> Feedback:
     """Convenience for the API layer: evaluate the current question and record the result in state.
 
-    Raises ValueError if question_id is not the question currently waiting for an answer.
+    Raises ValueError if question_id is not the question currently waiting for an
+    answer (including a second submission of the same answer).
     """
-    if len(state["asked"]) <= len(state["answers"]):
-        raise ValueError("no question is waiting for an answer")
-    current = state["asked"][-1]
-    if current.id != question_id:
-        raise ValueError(f"question {question_id} is not the current question ({current.id})")
+    with session_lock(state["session_id"]):
+        if len(state["asked"]) <= len(state["answers"]):
+            raise ValueError("no question is waiting for an answer")
+        current = state["asked"][-1]
+        if current.id != question_id:
+            raise ValueError(f"question {question_id} is not the current question ({current.id})")
 
-    feedback = evaluate(current, answer, state["context"].get(current.id, []))
-    state["answers"].append(answer)
-    state["feedback"].append(feedback)
-    return feedback
+        feedback = evaluate(current, answer, state["context"].get(current.id, []))
+        state["answers"].append(answer)
+        state["feedback"].append(feedback)
+        return feedback

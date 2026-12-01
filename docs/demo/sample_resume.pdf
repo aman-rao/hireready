@@ -1,0 +1,56 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [3 0 R] /Count 1 >>
+endobj
+3 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>
+endobj
+4 0 obj
+<< /Length 2344 >>
+stream
+BT /F1 18 Tf 50 760 Td (Maya Chen) Tj ET
+BT /F1 10 Tf 50 735 Td (Data Scientist | maya.chen@example.com | Boston, MA | github.com/mayachen-demo) Tj ET
+BT /F1 12 Tf 50 712 Td (SUMMARY) Tj ET
+BT /F1 10 Tf 50 693 Td (Data scientist with 3 years of experience building predictive models and analytics for e-commerce) Tj ET
+BT /F1 10 Tf 50 676 Td (and fintech. Strong in Python, SQL, statistics and machine learning; shipped models to production.) Tj ET
+BT /F1 12 Tf 50 653 Td (EXPERIENCE) Tj ET
+BT /F1 11 Tf 50 634 Td (Data Scientist, Cartwheel Commerce \(Jun 2022 - Present\)) Tj ET
+BT /F1 10 Tf 50 616 Td (- Built a customer churn model with XGBoost that lifted retention campaign ROI by 18%.) Tj ET
+BT /F1 10 Tf 50 599 Td (- Designed and analysed A/B tests for pricing and checkout; wrote SQL pipelines in Snowflake.) Tj ET
+BT /F1 10 Tf 50 582 Td (- Trained a BERT-based review classifier in PyTorch and served it behind a FastAPI endpoint.) Tj ET
+BT /F1 10 Tf 50 565 Td (- Packaged models with Docker and scheduled batch scoring jobs with Airflow on AWS.) Tj ET
+BT /F1 10 Tf 50 548 Td (- Presented results to product and marketing leads with Tableau dashboards.) Tj ET
+BT /F1 11 Tf 50 531 Td (Data Analyst Intern, Ledgerly \(Jan 2021 - Dec 2021\)) Tj ET
+BT /F1 10 Tf 50 513 Td (- Cleaned and modelled card transaction data with pandas and scikit-learn.) Tj ET
+BT /F1 10 Tf 50 496 Td (- Built an isolation-forest fraud detector that flagged 2.3x more confirmed fraud cases.) Tj ET
+BT /F1 10 Tf 50 479 Td (- Automated weekly KPI reporting in Python, saving the team 6 hours per week.) Tj ET
+BT /F1 12 Tf 50 456 Td (PROJECTS) Tj ET
+BT /F1 10 Tf 50 437 Td (- Movie recommender: matrix factorisation and a two-tower neural model, evaluated with NDCG.) Tj ET
+BT /F1 10 Tf 50 420 Td (- Forecasting dashboard: Prophet and gradient boosting for weekly demand, deployed on Streamlit.) Tj ET
+BT /F1 12 Tf 50 397 Td (EDUCATION) Tj ET
+BT /F1 10 Tf 50 378 Td (MS Data Science, Northeastern University \(2022\)) Tj ET
+BT /F1 10 Tf 50 361 Td (BS Mathematics, University of Michigan \(2020\)) Tj ET
+BT /F1 12 Tf 50 338 Td (SKILLS) Tj ET
+BT /F1 10 Tf 50 319 Td (Python, SQL, pandas, NumPy, scikit-learn, PyTorch, XGBoost, statistics, hypothesis testing,) Tj ET
+BT /F1 10 Tf 50 302 Td (A/B testing, machine learning, NLP, Tableau, Docker, Airflow, AWS, Git) Tj ET
+endstream
+endobj
+5 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+xref
+0 6
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000115 00000 n 
+0000000241 00000 n 
+0000002637 00000 n 
+trailer
+<< /Size 6 /Root 1 0 R >>
+startxref
+2707
+%%EOF

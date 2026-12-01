@@ -22,7 +22,7 @@ from pydantic import BaseModel
 
 from app.agent import prompts
 from app.agent.llm import complete_json
-from app.agent.state import InterviewState
+from app.agent.state import InterviewState, session_lock
 from app.agent.topics import select_topic as choose_topic
 from app.rag.retriever import retrieve
 from app.schemas import Chunk, Difficulty, Question
@@ -219,9 +219,11 @@ def next_question(state: InterviewState) -> Question | None:
     """Spec 6.2. Returns the question to show now, or None when the interview is done.
 
     Updates state in place (asked, context, difficulty, ...). Calling it again
-    before the answer is submitted returns the same question.
+    before the answer is submitted returns the same question, including when
+    two calls for the same session arrive at the same time.
     """
-    state.update(question_graph.invoke(state))
-    if len(state["asked"]) > len(state["answers"]):
-        return state["asked"][-1]
-    return None
+    with session_lock(state["session_id"]):
+        state.update(question_graph.invoke(state))
+        if len(state["asked"]) > len(state["answers"]):
+            return state["asked"][-1]
+        return None

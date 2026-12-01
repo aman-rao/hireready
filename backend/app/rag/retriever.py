@@ -62,8 +62,15 @@ def retrieve(query: str, filters: dict | None = None, k: int = 5, use_reranker: 
     else:
         scores = [1.0 - d for d in result["distances"][0]]  # cosine similarity
 
-    ranked = sorted(zip(ids, docs, metas, scores), key=lambda r: r[3], reverse=True)[:k]
+    # Chroma returns candidates nearest first, so list position is the embedding-search rank.
+    candidates = [
+        (cid, text, {**meta, "pre_rerank_rank": i + 1}, score)
+        for i, (cid, text, meta, score) in enumerate(zip(ids, docs, metas, scores))
+    ]
+    ranked = sorted(candidates, key=lambda r: r[3], reverse=True)[:k]
+    # metadata.pre_rerank_rank / metadata.rank: 1-based position in this search before and
+    # after reranking, so the UI can show how far the cross-encoder moved each chunk.
     return [
-        Chunk(id=cid, text=text, source=meta.get("source", ""), metadata=meta, score=score)
-        for cid, text, meta, score in ranked
+        Chunk(id=cid, text=text, source=meta.get("source", ""), metadata={**meta, "rank": r + 1}, score=score)
+        for r, (cid, text, meta, score) in enumerate(ranked)
     ]

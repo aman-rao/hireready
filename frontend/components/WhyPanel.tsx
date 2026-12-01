@@ -39,7 +39,10 @@ export default function WhyPanel({ chunks }: { chunks: Chunk[] }) {
             <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
               {chunks.map((c, i) => {
                 const now = i + 1;
-                const move = movement(now, c.metadata.pre_rerank_rank as number | undefined);
+                // Movement compares positions within the chunk's own search (questions and docs are
+                // searched separately): metadata.rank after reranking vs pre_rerank_rank before.
+                const rank = typeof c.metadata.rank === "number" ? c.metadata.rank : now;
+                const move = movement(rank, c.metadata.pre_rerank_rank as number | undefined);
                 return (
                   <li key={c.id} className="flex flex-col gap-1.5 rounded-[10px] border border-line px-3.5 py-3">
                     <div className="flex flex-wrap items-center gap-2 text-[13px]">

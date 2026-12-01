@@ -87,10 +87,14 @@ Reference material:
 
 {rubric}
 
+Give at most 3 strengths and at most 3 improvements, most important first. Each \
+should be one short sentence the candidate can act on. Leave strengths empty if \
+there are none.
+
 Return JSON:
 {{"score": <integer 1-5>,
-  "strengths": ["<specific things done well>"],
-  "improvements": ["<specific, actionable gaps>"],
+  "strengths": ["<specific thing done well>"],
+  "improvements": ["<specific, actionable gap>"],
   "model_answer_outline": "<3-5 bullet outline of a strong answer>"}}"""
 
 
