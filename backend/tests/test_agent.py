@@ -5,7 +5,7 @@ from app.agent import build_report, new_interview_state, next_question, submit_a
 from app.agent.topics import select_topic
 from app.schemas import CandidateProfile, Chunk, Experience, FitPrediction, JobProfile, SkillGap
 
-STRONG = "word " * 80  # the fake evaluator scores 4 for 60+ words
+STRONG = "word " * 80  # the test stand-in for Claude scores 4 for 60+ words (conftest.py)
 WEAK = "not sure"  # and 2 for under 15 words
 
 

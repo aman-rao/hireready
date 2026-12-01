@@ -2,12 +2,14 @@
 
 parse_documents() turns an uploaded resume and a pasted job description into a
 CandidateProfile and a JobProfile. Text comes from extract.py; the structure
-comes from the LLM via app.agent.llm.complete_json (validated output, one retry
-on a validation failure, and an offline "fake" mode). Every skill is then
-mapped to its canonical name by skills.normalize_skills.
+comes from Claude via app.agent.llm.complete_json (validated output, one retry
+on a validation failure). Every skill is then mapped to its canonical name by
+skills.normalize_skills.
 
-If the LLM is unavailable, a rule-based extractor fills in what it can (name
-and known skills), so the rest of the app keeps working.
+If a Claude call fails temporarily (network, rate limit), a rule-based
+extractor fills in what it can (name and known skills). A missing or invalid
+API key (LLMConfigError) is not covered up: it is raised, and the API tells
+the user the AI interviewer isn't set up.
 """
 
 import logging
@@ -16,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from pydantic import BaseModel, Field
 
-from app.agent.llm import LLMError, complete_json
+from app.agent.llm import LLMConfigError, LLMError, complete_json
 from app.parsing import prompts
 from app.parsing.extract import MIN_CHARS, DocumentError, extract_text, normalize_text
 from app.parsing.skills import dedupe, find_skills, normalize_skills
@@ -99,11 +101,11 @@ def _guess_name(text: str) -> str | None:
     return None
 
 
-def _fake_resume(text: str) -> _ResumeOut:
+def _rule_based_resume(text: str) -> _ResumeOut:
     return _ResumeOut(name=_guess_name(text), skills=find_skills(text))
 
 
-def _fake_job(text: str) -> _JobOut:
+def _rule_based_job(text: str) -> _JobOut:
     line = _first_line(text)
     title = line if 0 < len(line.split()) <= 8 else "Unspecified role"
     return _JobOut(title=title[:80], required_skills=find_skills(text))
@@ -112,12 +114,14 @@ def _fake_job(text: str) -> _JobOut:
 # --- Extraction -------------------------------------------------------------
 
 
-def _complete_or_fallback(system: str, user: str, schema, fake, what: str):
+def _complete_or_fallback(system: str, user: str, schema, fallback, what: str):
     try:
-        return complete_json(system, user, schema, fake=fake)
+        return complete_json(system, user, schema)
+    except LLMConfigError:
+        raise  # no key / bad key: report it, don't hide it behind the rule-based extractor
     except LLMError:
         log.exception("%s extraction failed; using rule-based extraction", what)
-        return fake()
+        return fallback()
 
 
 def extract_candidate(text: str) -> CandidateProfile:
@@ -129,7 +133,7 @@ def extract_candidate(text: str) -> CandidateProfile:
         prompts.RESUME_SYSTEM,
         prompts.RESUME_USER.format(text=text),
         _ResumeOut,
-        lambda: _fake_resume(text),
+        lambda: _rule_based_resume(text),
         "resume",
     )
     if not out.is_resume:
@@ -163,7 +167,7 @@ def extract_job(text: str) -> JobProfile:
         prompts.JOB_SYSTEM,
         prompts.JOB_USER.format(text=text),
         _JobOut,
-        lambda: _fake_job(text),
+        lambda: _rule_based_job(text),
         "job description",
     )
     if not out.is_job_description:

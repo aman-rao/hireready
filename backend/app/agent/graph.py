@@ -121,12 +121,6 @@ def generate_question(state: InterviewState) -> dict:
     difficulty = state["current_difficulty"]
     asked_texts = [q.text for q in state["asked"]]
 
-    def fake() -> _QuestionOut:
-        unused = [c for c in chunks if c.metadata.get("kind") == "question" and c.text not in asked_texts]
-        if unused:
-            return _QuestionOut(text=unused[0].text, context_chunk_ids=[unused[0].id])
-        return _QuestionOut(text=f"Tell me about a time you used {topic['skill']} in a project. What was the hardest part?")
-
     out = complete_json(
         prompts.QUESTION_SYSTEM,
         prompts.QUESTION_USER.format(
@@ -139,7 +133,6 @@ def generate_question(state: InterviewState) -> dict:
             retrieved_chunks=prompts.format_chunks(chunks),
         ),
         _QuestionOut,
-        fake=fake,
     )
 
     valid_ids = {c.id for c in chunks}
@@ -171,7 +164,6 @@ def generate_follow_up(state: InterviewState) -> dict:
             improvements="\n".join(f"- {g}" for g in gaps),
         ),
         _FollowUpOut,
-        fake=lambda: _FollowUpOut(text=f"Let's dig a little deeper. Could you expand on this: {gaps[0]}"),
     )
 
     question = Question(

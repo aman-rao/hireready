@@ -15,8 +15,8 @@ interview with questions retrieved from a knowledge base. It ends with a scored 
 
 ## Run it
 
-Requires Python 3.13 and Node.js 22, and an Anthropic API key (or run fully offline with canned
-LLM responses, see below). Copy `.env.example` to `.env` in the repo root and set `ANTHROPIC_API_KEY`.
+Requires Python 3.13, Node.js 22 and an Anthropic API key: every interview step runs on Claude.
+Copy `.env.example` to `.env` in the repo root and set `ANTHROPIC_API_KEY`.
 
 **Backend** (from `backend/`):
 
@@ -46,17 +46,18 @@ Open http://localhost:3000.
 
 | Setting | Meaning |
 |---|---|
-| `ANTHROPIC_API_KEY` | Your key from console.anthropic.com |
-| `LLM_PROVIDER` | `anthropic`, or `fake` to run offline with no key |
+| `ANTHROPIC_API_KEY` | Required. Your key from console.anthropic.com |
 | `LLM_MODEL` | Defaults to `claude-haiku-5-5` |
-| `MOCK_A`, `MOCK_B` | `0` runs the real app. `1` uses lightweight mocks (frontend-only work) |
+| `MOCK_A`, `MOCK_B` | `0` runs the real app. `1` uses developer mocks for frontend-only work (the UI shows a "Mock mode" banner) |
 
 Copy `.env.example` to `.env` to start. Never commit `.env`.
 
-### Offline demo backup
+### If the API key is missing or invalid
 
-Set `LLM_PROVIDER=fake` in `.env` and restart the backend. Everything runs without internet or an
-API key: retrieval, reranking and the FNN are real, and the LLM steps return simple canned responses.
+The backend checks the key when it starts (a free lookup, no tokens used) and logs any problem.
+The app then shows a banner explaining what's wrong and won't start an interview until it's fixed.
+If Claude becomes unreachable mid-interview, the app says so and lets you retry the same step;
+nothing is lost or recorded with a placeholder.
 
 ## Demo
 

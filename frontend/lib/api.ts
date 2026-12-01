@@ -22,6 +22,14 @@ export interface InterviewReport {
   session_id: string; overall_score: number; per_question: Feedback[];
   skill_gap: SkillGap; fit: FitPrediction; prep_plan: string[];
 }
+export interface LlmStatus {
+  provider: "anthropic" | "mock" | string;
+  model: string | null;
+  ready: boolean;
+  kind: "ok" | "config" | "unavailable" | "mock";
+  reason: string | null;
+}
+export interface Health { status: string; mock_a: boolean; mock_b: boolean; llm: LlmStatus }
 export interface SessionCreated { session_id: string; candidate: CandidateProfile; job: JobProfile; fit: FitPrediction; skill_gap: SkillGap }
 export interface QuestionResponse { done: boolean; question: Question | null; context: Chunk[]; number: number; total: number }
 
@@ -58,6 +66,8 @@ export function createSession(input: {
   else if (input.resumeText) form.append("resume_text", input.resumeText);
   return request("/api/session", { method: "POST", body: form });
 }
+
+export const getHealth = () => request<Health>("/api/health");
 
 export const getQuestion = (id: string) =>
   request<QuestionResponse>(`/api/session/${id}/question`);
