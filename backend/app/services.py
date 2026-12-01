@@ -1,10 +1,10 @@
 """Chooses mock or real implementations, separately for A's and B's modules.
 
 Set in the repo-root .env:
-  MOCK_A=1  until A's parsing/, fnn/ and skill-gap code land (they're empty now)
-  MOCK_B=1  for a light install (no torch/Chroma); MOCK_B=0 uses B's real agent,
-            which needs `pip install -r requirements.txt` and `python scripts/ingest.py`.
-            With MOCK_B=0 and LLM_PROVIDER=fake it runs offline with no API key.
+  MOCK_A=0, MOCK_B=0  the real app: A's parsing/FNN and B's agent. Needs
+            `pip install -r requirements.txt` and `python scripts/ingest.py`.
+            With LLM_PROVIDER=fake it runs offline with no API key.
+  MOCK_A=1 / MOCK_B=1  mocks for a light install (no torch/Chroma), e.g. frontend-only work.
 """
 
 import os
@@ -18,11 +18,10 @@ MOCK_A = os.getenv("MOCK_A", "1") == "1"
 MOCK_B = os.getenv("MOCK_B", "1") == "1"
 
 if MOCK_A:
-    from app.mocks import compute_skill_gap, parse_documents, predict_fit  # noqa: F401
+    from app.mocks import DocumentError, compute_skill_gap, parse_documents, predict_fit  # noqa: F401
 else:
-    # Confirm these import paths with A when their code lands.
     from app.fnn import predict_fit  # noqa: F401
-    from app.parsing import compute_skill_gap, parse_documents  # noqa: F401
+    from app.parsing import DocumentError, compute_skill_gap, parse_documents  # noqa: F401
 
 if MOCK_B:
     from app.mocks import (  # noqa: F401

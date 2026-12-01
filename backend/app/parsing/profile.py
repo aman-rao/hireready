@@ -36,6 +36,9 @@ MAX_EDUCATION = 6
 
 
 class _ResumeOut(BaseModel):
+    # Asked first, so the model decides what the document is before extracting from it.
+    is_resume: bool = True
+    document_type: str | None = None  # what it looks like instead, e.g. "invoice"; for logs and messages
     name: str | None = None
     skills: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
@@ -43,9 +46,41 @@ class _ResumeOut(BaseModel):
 
 
 class _JobOut(BaseModel):
+    is_job_description: bool = True
+    document_type: str | None = None
     title: str
     required_skills: list[str] = Field(default_factory=list)
     nice_to_have: list[str] = Field(default_factory=list)
+
+
+# --- Guardrails -------------------------------------------------------------
+# Upload checks in extract.py confirm the file is readable; these confirm it is
+# the right kind of document. Messages are shown to the user (DocumentError).
+
+NOT_RESUME = (
+    "This doesn't look like a resume{kind}. Upload your resume or CV, or paste its text."
+)
+EMPTY_RESUME = (
+    "We couldn't find any skills or work experience in this resume. Check you uploaded the "
+    "right file, or paste the text of your resume instead."
+)
+NOT_JOB = (
+    "The job description box doesn't look like a job posting{kind}. Paste the full job "
+    "description, including its requirements."
+)
+EMPTY_JOB = (
+    "We couldn't find any skill requirements in the job description. Paste the full posting, "
+    "including the requirements or qualifications section."
+)
+
+
+def _kind(document_type: str | None) -> str:
+    """ ' (it looks like an invoice)', or '' when the model didn't say."""
+    t = (document_type or "").strip().rstrip(".")
+    if not t or len(t) > 60 or t.lower() in {"resume", "cv", "job description", "job posting", "unknown"}:
+        return ""
+    article = "an" if t[0].lower() in "aeiou" else "a"
+    return f" (it looks like {article} {t.lower()})"
 
 
 # --- Rule-based fallbacks ---------------------------------------------------
@@ -86,7 +121,10 @@ def _complete_or_fallback(system: str, user: str, schema, fake, what: str):
 
 
 def extract_candidate(text: str) -> CandidateProfile:
-    """Structured profile from normalised resume text."""
+    """Structured profile from normalised resume text.
+
+    Raises DocumentError if the text isn't a resume, or has no skills and no experience.
+    """
     out = _complete_or_fallback(
         prompts.RESUME_SYSTEM,
         prompts.RESUME_USER.format(text=text),
@@ -94,14 +132,22 @@ def extract_candidate(text: str) -> CandidateProfile:
         lambda: _fake_resume(text),
         "resume",
     )
+    if not out.is_resume:
+        log.info("rejected resume upload: looks like %r", out.document_type)
+        raise DocumentError(NOT_RESUME.format(kind=_kind(out.document_type)))
+
     experience = [
         e.model_copy(update={"highlights": e.highlights[:MAX_HIGHLIGHTS]})
         for e in out.experience[:MAX_EXPERIENCE]
         if e.title.strip() or e.company.strip()
     ]
+    skills = normalize_skills(out.skills)[:MAX_SKILLS]
+    if not skills and not experience:
+        # The interview is built from skills and experience; with neither there is nothing to ask about.
+        raise DocumentError(EMPTY_RESUME)
     return CandidateProfile(
         name=(out.name or "").strip() or None,
-        skills=normalize_skills(out.skills)[:MAX_SKILLS],
+        skills=skills,
         experience=experience,
         education=dedupe(out.education)[:MAX_EDUCATION],
         raw_text=text,
@@ -109,7 +155,10 @@ def extract_candidate(text: str) -> CandidateProfile:
 
 
 def extract_job(text: str) -> JobProfile:
-    """Structured requirements from normalised job-description text."""
+    """Structured requirements from normalised job-description text.
+
+    Raises DocumentError if the text isn't a job description, or names no skills.
+    """
     out = _complete_or_fallback(
         prompts.JOB_SYSTEM,
         prompts.JOB_USER.format(text=text),
@@ -117,10 +166,17 @@ def extract_job(text: str) -> JobProfile:
         lambda: _fake_job(text),
         "job description",
     )
+    if not out.is_job_description:
+        log.info("rejected job description: looks like %r", out.document_type)
+        raise DocumentError(NOT_JOB.format(kind=_kind(out.document_type)))
+
     required = normalize_skills(out.required_skills)[:MAX_JOB_SKILLS]
     required_keys = {s.lower() for s in required}
     # A skill listed as both required and nice-to-have counts as required.
     nice = [s for s in normalize_skills(out.nice_to_have) if s.lower() not in required_keys][:MAX_JOB_SKILLS]
+    if not required and not nice:
+        # The interview's technical topics come from the job's skills.
+        raise DocumentError(EMPTY_JOB)
     return JobProfile(
         title=out.title.strip() or "Unspecified role",
         required_skills=required,

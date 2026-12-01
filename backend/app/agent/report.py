@@ -6,10 +6,14 @@ from pydantic import BaseModel
 
 from app.agent import prompts
 from app.agent.llm import LLMError, complete_json
-from app.agent.state import InterviewState
+from app.agent.state import InterviewState, session_lock
 from app.schemas import InterviewReport
 
 log = logging.getLogger(__name__)
+
+# session_id -> (number of answers it was built from, report). Reloading the
+# report page then returns the same report instead of a new LLM call.
+_cache: dict[str, tuple[int, InterviewReport]] = {}
 
 
 class _ReportOut(BaseModel):
@@ -30,7 +34,21 @@ def _fallback_plan(state: InterviewState) -> _ReportOut:
 
 
 def build_report(state: InterviewState) -> InterviewReport:
-    """Spec 6.2. overall_score is the mean per-question score on the same 1-5 scale."""
+    """Spec 6.2. overall_score is the mean per-question score on the same 1-5 scale.
+
+    Cached per session: calling it again returns the same report until another
+    answer is recorded.
+    """
+    with session_lock(state["session_id"]):
+        cached = _cache.get(state["session_id"])
+        if cached and cached[0] == len(state["feedback"]):
+            return cached[1]
+        report = _build(state)
+        _cache[state["session_id"]] = (len(state["feedback"]), report)
+        return report
+
+
+def _build(state: InterviewState) -> InterviewReport:
     scores = [fb.score for fb in state["feedback"]]
     overall = round(sum(scores) / len(scores), 2) if scores else 0.0
 

@@ -6,6 +6,8 @@ skills the candidate claims. Behavioral topics cycle through common themes.
 "mixed" interviews alternate, starting with technical.
 """
 
+import re
+
 from app.agent.state import InterviewState, Topic
 
 BEHAVIORAL_THEMES = [
@@ -25,9 +27,14 @@ def _interleave(a: list[str], b: list[str]) -> list[str]:
     return out
 
 
+def _first_option(skill: str) -> str:
+    """'PyTorch or TensorFlow' -> 'PyTorch': ask about one concrete skill that the KB can filter on."""
+    return re.split(r"\s+or\s+", skill, maxsplit=1, flags=re.IGNORECASE)[0].strip() or skill
+
+
 def technical_skills(state: InterviewState) -> list[str]:
     gap = state["skill_gap"]
-    ordered = _interleave(list(gap.missing), list(gap.matched))
+    ordered = [_first_option(s) for s in _interleave(list(gap.missing), list(gap.matched))]
     if not ordered:  # empty gap: fall back to the JD, then the resume
         ordered = list(state["job"].required_skills) or list(state["candidate"].skills)
     seen, unique = set(), []

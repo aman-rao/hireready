@@ -27,6 +27,10 @@ class LLMError(RuntimeError):
     """Stand-in for app.agent.llm.LLMError when B's code is mocked."""
 
 
+class DocumentError(ValueError):
+    """Stand-in for app.parsing.DocumentError when A's code is mocked."""
+
+
 def _wait() -> None:
     if _LATENCY:
         time.sleep(_LATENCY)
