@@ -34,6 +34,10 @@ async def lifespan(_: FastAPI):
         from app.fnn import load_fit_model
 
         await run_in_threadpool(load_fit_model)
+    # Check Claude now so a missing or bad API key shows up in the log at startup.
+    llm = await run_in_threadpool(svc.check_llm)
+    if not llm["ready"]:
+        log.error("AI interviewer NOT READY: %s Interviews can't start until this is fixed.", llm["reason"])
     yield
 
 
@@ -76,11 +80,24 @@ class AnswerIn(BaseModel):
     answer: str
 
 
+SETUP_HINT = "Add a valid ANTHROPIC_API_KEY to the .env file in the project root and restart the backend."
+
+
+@app.exception_handler(svc.LLMConfigError)
+async def llm_config_error(_: Request, exc: Exception):
+    # Retrying won't help: the key or model is wrong. Say so, and how to fix it.
+    log.error("LLM not configured: %s", exc)
+    svc.check_llm(force=True)  # refresh /api/health so the UI shows the problem
+    return JSONResponse(status_code=503, content={
+        "detail": f"The AI interviewer isn't set up: {exc} {SETUP_HINT}", "code": "llm_not_configured"})
+
+
 @app.exception_handler(svc.LLMError)
 async def llm_error(_: Request, exc: Exception):
     log.exception("LLM call failed")
     return JSONResponse(status_code=503, content={
-        "detail": "The interviewer is temporarily unavailable. Please try again in a moment."})
+        "detail": "The interviewer is temporarily unavailable. Please try again in a moment.",
+        "code": "llm_unavailable"})
 
 
 @app.exception_handler(svc.DocumentError)
@@ -98,7 +115,9 @@ def _get(session_id: str) -> dict:
 
 @app.get("/api/health")
 def health():
-    return {"status": "ok", "mock_a": svc.MOCK_A, "mock_b": svc.MOCK_B}
+    # llm.ready false: Claude can't run interviews (llm.reason says why); the UI shows a banner.
+    # llm.provider "mock": developer mock mode, no models or AI; the UI shows a banner for it too.
+    return {"status": "ok", "mock_a": svc.MOCK_A, "mock_b": svc.MOCK_B, "llm": svc.check_llm()}
 
 
 @app.post("/api/session", response_model=SessionCreated)
@@ -125,6 +144,15 @@ async def create_session(
         data, filename = resume_text.encode("utf-8"), "pasted.txt"
     else:
         raise HTTPException(422, "Upload your resume or paste its text.")
+
+    # Refuse up front if the interview can't run, rather than failing on question 1.
+    llm = await run_in_threadpool(svc.check_llm)
+    if not llm["ready"]:
+        if llm["kind"] == "config":
+            detail, code = f"The AI interviewer isn't set up: {llm['reason']} {SETUP_HINT}", "llm_not_configured"
+        else:
+            detail, code = f"The AI interviewer is unavailable right now: {llm['reason']}", "llm_unavailable"
+        return JSONResponse(status_code=503, content={"detail": detail, "code": code})
 
     # Parsing (LLM calls) and the FNN are slow and blocking; run them off the event loop
     # so other requests aren't frozen meanwhile.

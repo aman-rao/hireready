@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import ModeBanner from "@/components/ModeBanner";
 import { useSession } from "@/lib/session";
 
 const STEPS = ["Setup", "Profile", "Interview", "Report"] as const;
@@ -38,6 +39,7 @@ export default function Header({ step }: { step: 1 | 2 | 3 | 4 }) {
           </button>
         ) : <span aria-hidden="true" />}
       </div>
+      <ModeBanner />
     </header>
   );
 }

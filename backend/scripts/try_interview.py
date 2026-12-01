@@ -5,8 +5,7 @@ Run from the backend/ folder, after scripts/ingest.py:
     python scripts/try_interview.py --auto     # scripted answers (one weak, to show a follow-up)
     python scripts/try_interview.py --type technical --questions 3
 
-Uses the LLM_PROVIDER from .env; set LLM_PROVIDER=fake to run without an API key.
-The candidate and job are a built-in sample until A's parsing is ready.
+Needs ANTHROPIC_API_KEY in .env. The candidate and job are a built-in sample.
 """
 
 import argparse
@@ -17,7 +16,7 @@ BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
 from app.agent import build_report, new_interview_state, next_question, submit_answer  # noqa: E402
-from app.agent.llm import provider  # noqa: E402
+from app.agent.llm import check_llm  # noqa: E402
 from app.schemas import CandidateProfile, Experience, FitPrediction, JobProfile, SkillGap  # noqa: E402
 
 SAMPLE_CANDIDATE = CandidateProfile(
@@ -62,7 +61,10 @@ def main() -> None:
     parser.add_argument("--questions", type=int, default=5)
     args = parser.parse_args()
 
-    print(f"LLM provider: {provider()}\n")
+    status = check_llm()
+    if not status["ready"]:
+        sys.exit(f"Claude isn't ready: {status['reason']} Set ANTHROPIC_API_KEY in .env.")
+    print(f"Model: {status['model']}\n")
     state = new_interview_state(
         "cli", SAMPLE_CANDIDATE, SAMPLE_JOB, SAMPLE_GAP, SAMPLE_FIT,
         interview_type=args.type, max_questions=args.questions,

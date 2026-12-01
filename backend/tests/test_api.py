@@ -56,3 +56,46 @@ def test_errors():
     assert client.post(f"/api/session/{sid}/answer", json={"question_id": "wrong", "answer": "hi"}).status_code == 409
     assert client.get(f"/api/session/{sid}/report").status_code == 409
     assert q
+
+
+# ---- LLM readiness: no interview starts that the LLM can't run ----
+
+import app.main as main_module  # noqa: E402
+
+
+def _llm_status(**overrides):
+    status = {"provider": "anthropic", "model": "claude-haiku-5-5", "ready": True, "kind": "ok", "reason": None}
+    return lambda force=False: {**status, **overrides}
+
+
+def test_health_reports_llm_status():
+    assert client.get("/api/health").json()["llm"]["ready"] is True
+
+
+def test_session_refused_when_llm_not_configured(monkeypatch):
+    monkeypatch.setattr(main_module.svc, "check_llm",
+                        _llm_status(ready=False, kind="config", reason="No Anthropic API key found."))
+    r = client.post("/api/session", data={"jd_text": "ML Engineer JD", "resume_text": "my resume"})
+    assert r.status_code == 503
+    assert r.json()["code"] == "llm_not_configured"
+    assert "ANTHROPIC_API_KEY" in r.json()["detail"] and "fake" not in r.json()["detail"]
+
+
+def test_session_refused_when_llm_unreachable(monkeypatch):
+    monkeypatch.setattr(main_module.svc, "check_llm",
+                        _llm_status(ready=False, kind="unavailable", reason="Could not reach the Anthropic API."))
+    r = client.post("/api/session", data={"jd_text": "ML Engineer JD", "resume_text": "my resume"})
+    assert r.status_code == 503 and r.json()["code"] == "llm_unavailable"
+
+
+def test_config_error_mid_interview_is_not_called_temporary(monkeypatch):
+    sid = start()
+    q = client.get(f"/api/session/{sid}/question").json()["question"]
+
+    def broken(*args, **kwargs):
+        raise main_module.svc.LLMConfigError("Anthropic rejected the API key.")
+
+    monkeypatch.setattr(main_module.svc, "submit_answer", broken)
+    r = client.post(f"/api/session/{sid}/answer", json={"question_id": q["id"], "answer": "an answer"})
+    assert r.status_code == 503 and r.json()["code"] == "llm_not_configured"
+    assert "temporarily" not in r.json()["detail"]

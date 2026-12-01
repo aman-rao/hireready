@@ -2,9 +2,10 @@
 
 Set in the repo-root .env:
   MOCK_A=0, MOCK_B=0  the real app: A's parsing/FNN and B's agent. Needs
-            `pip install -r requirements.txt` and `python scripts/ingest.py`.
-            With LLM_PROVIDER=fake it runs offline with no API key.
-  MOCK_A=1 / MOCK_B=1  mocks for a light install (no torch/Chroma), e.g. frontend-only work.
+            `pip install -r requirements.txt`, `python scripts/ingest.py` and an
+            ANTHROPIC_API_KEY.
+  MOCK_A=1 / MOCK_B=1  developer mocks for a light install (no torch/Chroma), e.g.
+            frontend-only work. The UI shows a "Mock mode" banner when they're on.
 """
 
 import os
@@ -25,8 +26,8 @@ else:
 
 if MOCK_B:
     from app.mocks import (  # noqa: F401
-        LLMError, build_report, new_interview_state, next_question, submit_answer,
+        LLMConfigError, LLMError, build_report, check_llm, new_interview_state, next_question, submit_answer,
     )
 else:
     from app.agent import build_report, new_interview_state, next_question, submit_answer  # noqa: F401
-    from app.agent.llm import LLMError  # noqa: F401
+    from app.agent.llm import LLMConfigError, LLMError, check_llm  # noqa: F401

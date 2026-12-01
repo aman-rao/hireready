@@ -53,7 +53,7 @@ def test_valid_documents_pass(monkeypatch):
     assert extract_job(JD_TEXT).required_skills == ["PyTorch"]
 
 
-def test_offline_fallback_rejects_text_with_no_known_skills():
-    # LLM_PROVIDER=fake (conftest): the rule-based extractor finds no skills in a recipe.
+def test_rule_based_fallback_rejects_text_with_no_known_skills():
+    # Claude briefly unavailable (conftest stand-in): the rule-based fallback finds no skills in a recipe.
     with pytest.raises(DocumentError):
         extract_candidate("Banana bread. Mash three bananas, add flour and sugar, bake for an hour.")

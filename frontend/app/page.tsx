@@ -7,6 +7,7 @@ import Header from "@/components/Header";
 import { Card, ErrorBox, Spinner, btnPrimary } from "@/components/ui";
 import { ApiError, createSession, type InterviewType } from "@/lib/api";
 import { useSession } from "@/lib/session";
+import { useBackendStatus } from "@/lib/useBackendStatus";
 
 const TYPES: { id: InterviewType; label: string; hint: string }[] = [
   { id: "technical", label: "Technical", hint: "Skills from the job description" },
@@ -46,7 +47,10 @@ export default function SetupPage() {
   }
 
   const hasResume = pasteMode ? resumeText.trim().length > 0 : file !== null;
-  const canSubmit = hasResume && jd.trim().length > 0 && !loading;
+  const { mode } = useBackendStatus();
+  // Don't start an interview the backend can't run; the banner above says why.
+  const backendBlocked = mode === "not_ready" || mode === "unreachable";
+  const canSubmit = hasResume && jd.trim().length > 0 && !loading && !backendBlocked;
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -168,7 +172,11 @@ export default function SetupPage() {
               {loading && <Spinner />}
               {loading ? "Analyzing your resume…" : "Analyze my resume"}
             </button>
-            <span className="text-sm text-muted">Takes a few seconds. Your resume is only used for this practice session.</span>
+            <span className="text-sm text-muted">
+              {backendBlocked
+                ? "The interviewer isn't available. See the message at the top of the page."
+                : "Takes a few seconds. Your resume is only used for this practice session."}
+            </span>
           </div>
         </form>
       </main>

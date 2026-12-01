@@ -23,22 +23,12 @@ class _EvalOut(BaseModel):
         return "\n".join(f"- {x}" for x in v) if isinstance(v, list) else v
 
 
-def _fake_eval(question: Question, answer: str) -> _EvalOut:
-    """Offline stand-in: scores by answer length so follow-ups can be demoed without an API key."""
-    words = len(answer.split())
-    score = 2 if words < 15 else 3 if words < 60 else 4
-    return _EvalOut(
-        score=score,
-        strengths=["Answered the question directly."] if words >= 15 else [],
-        improvements=["Add a concrete example from your own experience."]
-        + (["Explain the reasoning in more depth."] if words < 60 else []),
-        model_answer_outline=f"- Define the key idea behind {question.skill or 'the topic'}\n"
-        "- Explain how it works and why\n- Give a concrete example\n- Mention a trade-off or pitfall",
-    )
-
-
 def evaluate(question: Question, answer: str, context: list[Chunk]) -> Feedback:
-    """Spec 6.2. Score one answer against the rubric."""
+    """Spec 6.2. Score one answer against the rubric with Claude.
+
+    Raises LLMConfigError / LLMError if Claude can't grade it; nothing is
+    recorded then, so the same answer can be submitted again.
+    """
     if not answer.strip():
         return Feedback(
             question_id=question.id,
@@ -59,7 +49,6 @@ def evaluate(question: Question, answer: str, context: list[Chunk]) -> Feedback:
             rubric=format_rubric(question.type),
         ),
         _EvalOut,
-        fake=lambda: _fake_eval(question, answer),
         effort="medium",  # grading needs more care than question writing
     )
     return Feedback(

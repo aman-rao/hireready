@@ -6,8 +6,9 @@ install. services.py decides per owner whether these or the real ones are used.
 
 A's mocks: parse_documents, predict_fit, compute_skill_gap.
 B's mocks: new_interview_state, next_question, submit_answer, build_report,
-matching app.agent's behavior (same routing rules, same fake scoring:
-under 15 words -> 2 and a follow-up, 15-59 -> 3, 60+ -> 4).
+matching app.agent's routing rules, with simple length-based scoring
+(under 15 words -> 2 and a follow-up, 15-59 -> 3, 60+ -> 4). For frontend
+development only; the UI shows a "Mock mode" banner while they're in use.
 """
 
 import os
@@ -25,6 +26,16 @@ _LEVELS = ["easy", "medium", "hard"]
 
 class LLMError(RuntimeError):
     """Stand-in for app.agent.llm.LLMError when B's code is mocked."""
+
+
+class LLMConfigError(LLMError):
+    """Stand-in for app.agent.llm.LLMConfigError when B's code is mocked."""
+
+
+def check_llm(force: bool = False) -> dict:
+    """Stand-in for app.agent.llm.check_llm: mocks need no LLM."""
+    return {"provider": "mock", "model": None, "ready": True, "kind": "mock",
+            "reason": "Mock mode: sample data, no models or AI are running."}
 
 
 class DocumentError(ValueError):
