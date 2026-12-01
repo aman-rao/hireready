@@ -1,1 +1,145 @@
-"""FastAPI app and routes (owner: C)."""
+"""FastAPI app and routes (spec 6.3, owner: C).
+
+Run from backend/:  uvicorn app.main:app --reload
+"""
+
+import logging
+import os
+import uuid
+
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel
+
+from app import services as svc
+from app.schemas import (
+    CandidateProfile, Chunk, Feedback, FitPrediction, InterviewReport,
+    InterviewType, JobProfile, Question, SkillGap,
+)
+
+log = logging.getLogger(__name__)
+
+app = FastAPI(title="HireReady API")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=(os.getenv("CORS_ORIGINS") or "http://localhost:3000").split(","),
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+# In-memory sessions (spec 6.3). Lost on restart; SQLite only if time allows.
+SESSIONS: dict[str, dict] = {}
+
+MAX_UPLOAD = 5 * 1024 * 1024
+ALLOWED = (".pdf", ".docx", ".txt")
+
+
+# ---- API-only response models (not part of the shared contracts) ----
+
+class SessionCreated(BaseModel):
+    session_id: str
+    candidate: CandidateProfile
+    job: JobProfile
+    fit: FitPrediction
+    skill_gap: SkillGap
+
+
+class QuestionResponse(BaseModel):
+    done: bool                     # true -> the UI moves to the report
+    question: Question | None = None
+    context: list[Chunk] = []      # retrieved + reranked chunks ("Why this question?")
+    number: int = 0                # 1-based position, for the progress bar
+    total: int = 0
+
+
+class AnswerIn(BaseModel):
+    question_id: str
+    answer: str
+
+
+@app.exception_handler(svc.LLMError)
+async def llm_error(_: Request, exc: Exception):
+    log.exception("LLM call failed")
+    return JSONResponse(status_code=503, content={
+        "detail": "The interviewer is temporarily unavailable. Please try again in a moment."})
+
+
+def _get(session_id: str) -> dict:
+    state = SESSIONS.get(session_id)
+    if state is None:
+        raise HTTPException(404, "This session has expired. Please start a new interview.")
+    return state
+
+
+@app.get("/api/health")
+def health():
+    return {"status": "ok", "mock_a": svc.MOCK_A, "mock_b": svc.MOCK_B}
+
+
+@app.post("/api/session", response_model=SessionCreated)
+async def create_session(
+    jd_text: str = Form(...),
+    interview_type: InterviewType = Form("mixed"),
+    num_questions: int = Form(5),
+    resume: UploadFile | None = File(None),
+    resume_text: str | None = Form(None),  # paste-text fallback (spec 7.1)
+):
+    if not jd_text.strip():
+        raise HTTPException(422, "Please paste a job description.")
+    if not 1 <= num_questions <= 10:
+        raise HTTPException(422, "Choose between 1 and 10 questions.")
+
+    if resume is not None and resume.filename:
+        if not resume.filename.lower().endswith(ALLOWED):
+            raise HTTPException(415, "Your resume must be a PDF, DOCX or TXT file.")
+        data = await resume.read()
+        if len(data) > MAX_UPLOAD:
+            raise HTTPException(413, "Your resume file is larger than 5 MB.")
+        filename = resume.filename
+    elif resume_text and resume_text.strip():
+        data, filename = resume_text.encode("utf-8"), "pasted.txt"
+    else:
+        raise HTTPException(422, "Upload your resume or paste its text.")
+
+    candidate, job = svc.parse_documents(data, filename, jd_text)
+    fit = svc.predict_fit(candidate)
+    gap = svc.compute_skill_gap(candidate, job)
+
+    sid = uuid.uuid4().hex
+    SESSIONS[sid] = svc.new_interview_state(
+        sid, candidate, job, gap, fit,
+        interview_type=interview_type, max_questions=num_questions,
+    )
+    return SessionCreated(session_id=sid, candidate=candidate, job=job, fit=fit, skill_gap=gap)
+
+
+@app.get("/api/session/{session_id}/question", response_model=QuestionResponse)
+def get_question(session_id: str):
+    state = _get(session_id)
+    # next_question is idempotent: before an answer it returns the same question.
+    q = svc.next_question(state)
+    total = state["max_questions"]
+    if q is None:
+        return QuestionResponse(done=True, number=len(state["asked"]), total=total)
+    return QuestionResponse(done=False, question=q, context=state["context"].get(q.id, []),
+                            number=len(state["asked"]), total=total)
+
+
+@app.post("/api/session/{session_id}/answer", response_model=Feedback)
+def post_answer(session_id: str, body: AnswerIn):
+    state = _get(session_id)
+    if not body.answer.strip():
+        raise HTTPException(422, "Type an answer before submitting. A partial answer still earns credit.")
+    try:
+        return svc.submit_answer(state, body.question_id, body.answer)
+    except ValueError as e:
+        raise HTTPException(409, "That question is no longer current. Refresh to continue.") from e
+
+
+@app.get("/api/session/{session_id}/report", response_model=InterviewReport)
+def get_report(session_id: str):
+    state = _get(session_id)
+    if not state["feedback"]:
+        raise HTTPException(409, "Answer at least one question to see your report.")
+    return svc.build_report(state)
