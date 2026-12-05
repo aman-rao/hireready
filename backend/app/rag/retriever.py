@@ -5,7 +5,7 @@ metadata filters, then reorders them with the cross-encoder reranker.
 """
 
 from app.rag.chunking import skill_key
-from app.rag.encoders_bridge import embed, rerank
+from app.encoders import embed, rerank
 from app.rag.store import get_collection
 from app.schemas import Chunk
 
@@ -42,7 +42,7 @@ def retrieve(query: str, filters: dict | None = None, k: int = 5, use_reranker: 
 
     filters keys: kind ("question"/"doc"), skill, interview_type
     ("technical"/"behavioral"), difficulty, source. Values may be lists.
-    Set use_reranker=False to get raw embedding order (for the reranker eval).
+    Set use_reranker=False to get raw embedding order.
     """
     collection = get_collection()
     result = collection.query(

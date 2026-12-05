@@ -23,13 +23,13 @@ export interface InterviewReport {
   skill_gap: SkillGap; fit: FitPrediction; prep_plan: string[];
 }
 export interface LlmStatus {
-  provider: "anthropic" | "mock" | string;
+  provider: string;
   model: string | null;
   ready: boolean;
-  kind: "ok" | "config" | "unavailable" | "mock";
+  kind: "ok" | "config" | "unavailable";
   reason: string | null;
 }
-export interface Health { status: string; mock_a: boolean; mock_b: boolean; llm: LlmStatus }
+export interface Health { status: string; llm: LlmStatus }
 export interface SessionCreated { session_id: string; candidate: CandidateProfile; job: JobProfile; fit: FitPrediction; skill_gap: SkillGap }
 export interface QuestionResponse { done: boolean; question: Question | null; context: Chunk[]; number: number; total: number }
 

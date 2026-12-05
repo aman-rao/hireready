@@ -49,7 +49,6 @@ Open http://localhost:3000.
 |---|---|
 | `ANTHROPIC_API_KEY` | Required. Your key from console.anthropic.com |
 | `LLM_MODEL` | Defaults to `claude-haiku-5-5` |
-| `MOCK_A`, `MOCK_B` | `0` runs the real app. `1` uses developer mocks for frontend-only work (the UI shows a "Mock mode" banner) |
 
 Copy `.env.example` to `.env` to start. Never commit `.env`.
 
@@ -71,19 +70,28 @@ fictional candidate) and an ML Engineer job description (`sample_jd.txt`).
 4. Answer question 2 briefly or weakly to trigger an adaptive follow-up.
 5. Report: overall score, per-question feedback and the prep plan.
 
-## Tests and evaluation
+## Results
 
-From `backend/` with the virtual environment active:
+**FNN role classifier.** ResuméAtlas, 13,389 resumes cleaned and de-duplicated to 10,675 across 43 roles
+(80/10/10 split). On the test set: accuracy 0.72, macro-F1 0.72, **top-3 accuracy 0.88**, calibration
+error (ECE) 0.045. It ties a tuned logistic-regression baseline (macro-F1 difference +0.001, 95% bootstrap
+interval −0.017 to +0.022): frozen MiniLM embeddings are close to linearly separable. Tech roles score
+best (F1 about 0.9); generic business roles (Management, Consultant, Sales) worst.
 
-```
-pytest                                   # unit and API tests
-python scripts/validate_kb.py            # check the knowledge base
-python scripts/try_interview.py          # a mock interview in the terminal
-```
+**VAE.** A 384→128→16 VAE trained on the same embeddings; the threshold flags 5% of normal resumes.
+It flags 100% of non-resume text (knowledge-base articles, a job description), where the FNN's own
+confidence catches about half and misses the job description. It is weaker on resumes from unseen
+roles that are close to seen ones (AUROC 0.61 vs 0.78 for the FNN's confidence, 5 roles held out,
+3 draws). In the app it catches resumes far from all 43 roles: a marine biologist's resume gets
+"Data Science, 67%" from the FNN, and the VAE adds the caution.
 
-The reranker evaluation (20 hand-labelled queries), FNN training and the VAE evaluation
-(`vae_ood.ipynb`: held-out roles vs. the FNN's confidence) are in `backend/notebooks/`.
-Retrain the VAE with `python -m app.vae.train`.
+**Reranker.** On 20 hand-labelled queries, the cross-encoder raises hit@5 from 0.95 to 1.00 and
+precision@5 on job-description queries from 0.40 to 0.70, but slightly lowers it on short single-topic
+queries (overall P@5 0.78 → 0.76, within noise). It costs about 19 ms per query, so it stays on.
+
+**Retraining.** The saved models in `backend/models/` are used as is. To retrain, from `backend/`:
+`python -m app.fnn.train` and `python -m app.vae.train` (the first run downloads the dataset and
+embeds it, which takes several minutes).
 
 ## Repo structure
 
@@ -92,9 +100,7 @@ frontend/                 # C: Next.js (app/, components/, lib/api.ts)
 backend/
   app/
     main.py               # C: FastAPI app + routes
-    services.py           # C: real or mock implementations
     schemas.py            # shared contracts (spec 6.1)
-    mocks.py              # shared mock implementations
     parsing/              # A: resume/JD parsing, skills, skill gap
     encoders/             # A: embeddings, reranker
     fnn/                  # A: role classifier
@@ -102,10 +108,7 @@ backend/
     rag/                  # B: knowledge base format, chunking, retriever
     agent/                # B: LangGraph interview agent, prompts, rubric
   data/kb/                # B: knowledge-base sources (JSONL)
-  data/eval/              # A: reranker evaluation queries
   models/                 # A: fnn.pt, label_map.json, vae.pt, vae_meta.json
-  scripts/                # B: ingest, validate_kb, try_interview
-  notebooks/              # A: FNN training, reranker eval, VAE eval
-  tests/
+  scripts/ingest.py       # B: builds the Chroma index
 docs/demo/                # demo resume and job description
 ```

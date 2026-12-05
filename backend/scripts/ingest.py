@@ -5,7 +5,7 @@ Run from the backend/ folder:
 
 Idempotent: it drops and recreates the collection every run, and record IDs are
 derived from content, so running it twice gives the same result.
-Invalid lines are reported and skipped; run scripts/validate_kb.py for details.
+Invalid lines are reported and skipped.
 """
 
 import json
@@ -19,7 +19,7 @@ sys.path.insert(0, str(BACKEND_DIR))
 from pydantic import ValidationError  # noqa: E402
 
 from app.rag.chunking import to_records  # noqa: E402
-from app.rag.encoders_bridge import EMBEDDING_MODEL, embed  # noqa: E402
+from app.encoders import EMBEDDING_MODEL, embed  # noqa: E402
 from app.rag.kb_schema import KBEntry  # noqa: E402
 from app.rag.store import CHROMA_DIR, recreate_collection  # noqa: E402
 
@@ -42,7 +42,7 @@ def load_entries() -> list[KBEntry]:
                 continue
             entries.setdefault(entry.id, entry)  # first copy of a duplicate wins
     if skipped:
-        print(f"Skipped {skipped} invalid line(s); run scripts/validate_kb.py for details.")
+        print(f"Skipped {skipped} invalid line(s).")
     return list(entries.values())
 
 

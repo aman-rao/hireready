@@ -5,8 +5,8 @@ Chroma index was built with, so it makes the same call Part B's bridge made:
 SentenceTransformer.encode() with normalize_embeddings=True. Vectors are unit
 length, so a dot product is the cosine similarity.
 
-embed_document() embeds text longer than the model's input limit, such as a
-whole resume, as one vector: it embeds overlapping windows and averages them.
+embed_documents() embeds texts longer than the model's input limit, such as
+whole resumes, as one vector each: overlapping windows, averaged.
 The FNN is trained and served on these vectors, so both must use it unchanged.
 """
 
@@ -19,7 +19,7 @@ OVERLAP_TOKENS = 32  # tokens shared by consecutive windows, so no phrase is onl
 
 
 def pooling_description() -> str:
-    """How embed_document() pools, for the FNN's saved metadata (a changed method means retraining)."""
+    """How embed_documents() pools, for the FNN's saved metadata (a changed method means retraining)."""
     return f"windows of {_window_tokens()} tokens, {OVERLAP_TOKENS} overlap, token-weighted mean, L2-normalised"
 
 
@@ -27,7 +27,7 @@ def embed(texts: list[str]) -> list[list[float]]:
     """Spec 6.2. One unit-length vector (384 floats for MiniLM) per text, in input order.
 
     Inputs longer than the model's limit (256 word pieces for MiniLM) are cut
-    off by the model; for whole documents such as resumes, use embed_document().
+    off by the model; for whole documents such as resumes, use embed_documents().
     """
     if isinstance(texts, str):
         raise TypeError("embed() takes a list of strings; wrap a single text as [text]")
@@ -42,34 +42,25 @@ def embed(texts: list[str]) -> list[list[float]]:
     return vectors.tolist()
 
 
-def embed_document(text: str) -> list[float]:
-    """One unit-length vector for a text of any length.
+def embed_documents(texts: list[str]) -> list[list[float]]:
+    """One unit-length vector per text, for texts of any length.
 
-    The text is split into windows that each fit the model (254 word pieces for
+    Each text is split into windows that each fit the model (254 word pieces for
     MiniLM, whose 256-token limit includes two special tokens), overlapping by
     OVERLAP_TOKENS and ending on word boundaries. Each window is embedded with
     embed(); the vectors are averaged, weighted by window length so a short
     final window doesn't count as much as a full one, then scaled back to unit
     length. Text that fits in one window gives the same vector as embed([text]).
 
-    Raises ValueError if the text is empty.
-    """
-    return embed_documents([text])[0]
-
-
-def embed_documents(texts: list[str]) -> list[list[float]]:
-    """embed_document() for many texts at once, with the same results.
-
-    Windows from all texts are embedded together in batches, which is much
-    faster than one text at a time (used to embed the FNN training set).
-    Raises ValueError naming the first empty text.
+    Windows from all texts are embedded together in batches. Raises ValueError
+    naming the first empty text.
     """
     if isinstance(texts, str):
         raise TypeError("embed_documents() takes a list of strings")
     per_text = [_windows(t) for t in texts]
     for i, windows in enumerate(per_text):
         if not windows:
-            raise ValueError(f"embed_document() needs non-empty text (text {i} is empty)")
+            raise ValueError(f"embed_documents() needs non-empty text (text {i} is empty)")
     flat = [w for windows in per_text for w, _ in windows]
     vectors = np.asarray(embed(flat)) if flat else np.empty((0, 0))
 

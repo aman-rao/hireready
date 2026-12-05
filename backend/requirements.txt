@@ -26,10 +26,3 @@ scikit-learn==1.9.1
 chromadb==1.5.9
 langgraph==1.2.24
 anthropic==2.14.0
-
-# Observability (optional)
-langfuse==5.2.0
-
-# Dev
-pytest==9.2.0
-httpx==0.28.1  # FastAPI's TestClient needs it (tests/test_api.py)

@@ -5,7 +5,7 @@ role categories (Heakl et al., arXiv:2406.18125). The file is pinned to one
 commit and checked by SHA-256, so a changed upstream file fails loudly.
 
 Pipeline (build()):
-1. download the pinned CSV into backend/notebooks/.cache/ (git-ignored; the
+1. download the pinned CSV into backend/.cache/ (git-ignored; the
    data contains personal details and must not be committed)
 2. clean each resume with features.prepare_text, the same cleanup used for
    uploaded resumes
@@ -44,7 +44,7 @@ DATASET_URL = (
 )
 DATASET_SHA256 = "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057"
 
-CACHE_DIR = Path(__file__).resolve().parents[2] / "notebooks" / ".cache"
+CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"
 RAW_PATH = CACHE_DIR / "resume_atlas_raw.csv"
 PREPARED_PATH = CACHE_DIR / "fnn_dataset.npz"
 

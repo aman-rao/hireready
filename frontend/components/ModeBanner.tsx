@@ -1,8 +1,7 @@
 "use client";
 
 // A banner on every page whenever the app can't run real interviews with Claude:
-// the API key is missing or invalid, Claude is unreachable, the backend is down,
-// or developer mocks are switched on.
+// the API key is missing or invalid, Claude is unreachable, or the backend is down.
 import { useBackendStatus } from "@/lib/useBackendStatus";
 
 const SETUP = "Add a valid ANTHROPIC_API_KEY to the .env file in the project root, then restart the backend.";
@@ -24,11 +23,6 @@ export default function ModeBanner() {
       title: "Can't reach the backend.",
       body: "Start it from backend/ with: uvicorn app.main:app --port 8000",
     },
-    mock: {
-      tone: "border-[#e8b04a] bg-[#fff8e6] text-[#6b4a00]",
-      title: "Mock mode: sample data only.",
-      body: "No models or AI are running; every result is a fixed example. Set MOCK_A=0 and MOCK_B=0 in .env and restart the backend.",
-    },
   }[mode];
 
   return (
@@ -36,11 +30,9 @@ export default function ModeBanner() {
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center gap-x-3 gap-y-1 px-6 py-2.5 text-sm">
         <strong className="font-semibold">{content.title}</strong>
         <span>{content.body}</span>
-        {mode !== "mock" && (
-          <button type="button" onClick={() => void refresh()} className="ml-auto min-h-9 rounded-[8px] border border-current px-3 font-medium">
-            Check again
-          </button>
-        )}
+        <button type="button" onClick={() => void refresh()} className="ml-auto min-h-9 rounded-[8px] border border-current px-3 font-medium">
+          Check again
+        </button>
       </div>
     </div>
   );

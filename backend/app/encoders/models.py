@@ -49,11 +49,6 @@ def get_reranker():
     return _reranker
 
 
-def embedding_dimension() -> int:
-    """Length of the vectors the embedding model produces (384 for MiniLM)."""
-    return get_embedder().get_embedding_dimension()
-
-
 def warm_up() -> dict:
     """Load both models and run one tiny inference each, so later calls are fast.
 
@@ -79,10 +74,3 @@ def _timed_load(cls, name: str):
     model = cls(name)
     log.info("loaded %s %s in %.1fs", cls.__name__, name, time.perf_counter() - start)
     return model
-
-
-def _reset() -> None:
-    """Forget the loaded models. For tests only."""
-    global _embedder, _reranker
-    with _lock:
-        _embedder = _reranker = None
