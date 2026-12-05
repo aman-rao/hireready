@@ -62,7 +62,7 @@ def load_model(models_dir: Path = MODELS_DIR) -> tuple[RoleClassifier, list[str]
         differences = {k: (info["features"].get(k), current.get(k)) for k in current if info["features"].get(k) != current.get(k)}
         raise ModelMismatchError(
             f"The saved FNN was trained on different features (saved vs current: {differences}). "
-            "Retrain it with backend/notebooks/fnn_training.ipynb or `python -m app.fnn.train`."
+            "Retrain it with `python -m app.fnn.train`."
         )
     shape = info["model"]
     model = RoleClassifier(input_dim=shape["input_dim"], n_classes=shape["n_classes"], dropout=shape["dropout"])

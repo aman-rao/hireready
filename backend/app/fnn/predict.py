@@ -85,10 +85,3 @@ def predict_fit(profile: CandidateProfile) -> FitPrediction:
     top_roles = [(labels[i], round(float(probs[i]), 4)) for i in top]
     return FitPrediction(predicted_role=top_roles[0][0], confidence=top_roles[0][1], top_roles=top_roles,
                          unusual=unusual)
-
-
-def _reset() -> None:
-    """Forget the loaded model. For tests only."""
-    global _loaded
-    with _lock:
-        _loaded = None

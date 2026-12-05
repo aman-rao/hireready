@@ -17,13 +17,9 @@ import os
 import threading
 import time
 from functools import lru_cache
-from pathlib import Path
-from typing import Callable, Literal, TypeVar
+from typing import Literal, TypeVar
 
-from dotenv import load_dotenv
 from pydantic import BaseModel, ValidationError
-
-load_dotenv(Path(__file__).resolve().parents[3] / ".env")
 
 log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
@@ -109,11 +105,6 @@ def _check() -> dict:
 
 # --- Calls ------------------------------------------------------------------
 
-# Test hook only: the test suite sets this to a stand-in so tests never call the
-# real API or spend money. Nothing in the app or .env can set it.
-_test_responder: Callable[[str, str, type], BaseModel] | None = None
-
-
 def complete_json(system: str, user: str, schema: type[T], *, effort: Effort = "low") -> T:
     """Ask Claude for output matching schema. Retries once if validation fails.
 
@@ -121,9 +112,6 @@ def complete_json(system: str, user: str, schema: type[T], *, effort: Effort = "
     generation, "medium" where judgement matters (e.g. grading answers).
     Raises LLMConfigError or LLMError when Claude can't produce an answer.
     """
-    if _test_responder is not None:
-        return _test_responder(system, user, schema)
-
     import anthropic
 
     last_error: Exception | None = None

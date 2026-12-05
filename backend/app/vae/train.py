@@ -136,7 +136,7 @@ def fit_threshold(model: ResumeVAE, X_val: np.ndarray, percentile: float = THRES
 def main() -> None:
     """Train with the default settings, set the threshold on validation, check on test, and save."""
     from app.fnn.data import load_prepared
-    from app.vae.artifacts import META_FILE, MODELS_DIR, WEIGHTS_FILE, save_vae
+    from app.vae.predict import META_FILE, MODELS_DIR, WEIGHTS_FILE, save_vae
 
     def report(done: int, total: int) -> None:
         print(f"\r  embedded {done}/{total} resumes", end="" if done < total else "\n", flush=True)

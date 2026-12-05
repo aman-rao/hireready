@@ -18,10 +18,7 @@ from dataclasses import asdict, dataclass, field
 
 import numpy as np
 import torch
-from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.pipeline import Pipeline, make_pipeline
-from sklearn.preprocessing import StandardScaler
 from torch import nn
 from torch.utils.data import DataLoader, TensorDataset
 
@@ -30,7 +27,7 @@ from app.fnn.model import RoleClassifier
 
 @dataclass
 class TrainConfig:
-    """Defaults were chosen on the validation set (macro-F1, mean of 3 seeds); see the training notebook."""
+    """Defaults were chosen on the validation set (macro-F1, mean of 3 seeds)."""
 
     learning_rate: float = 3e-4
     weight_decay: float = 1e-3  # L2 penalty through Adam
@@ -39,8 +36,6 @@ class TrainConfig:
     max_epochs: int = 200
     patience: int = 10  # epochs without validation-loss improvement before stopping
     dropout: float = 0.3  # spec 7.3
-    standardize: bool = True  # standardise inputs with training-set mean and spread (see model.py)
-    class_weights: bool = False  # inverse-frequency loss weights; didn't help on validation
     seed: int = 42
 
 
@@ -83,12 +78,6 @@ def encode_labels(y: np.ndarray, labels: list[str]) -> torch.Tensor:
     """Role names -> class indices, using the order of `labels`."""
     index = {label: i for i, label in enumerate(labels)}
     return torch.tensor([index[v] for v in y], dtype=torch.long)
-
-
-def inverse_frequency_weights(targets: torch.Tensor, n_classes: int) -> torch.Tensor:
-    """weight_c = N / (n_classes * count_c): rare classes count more, and the mean weight is 1."""
-    counts = torch.bincount(targets, minlength=n_classes).float()
-    return len(targets) / (n_classes * counts.clamp(min=1))
 
 
 def _loader(X: np.ndarray, targets: torch.Tensor, batch_size: int, shuffle: bool, seed: int) -> DataLoader:
@@ -149,10 +138,8 @@ def train(
     val_loader = _loader(X_val, t_val, config.batch_size, shuffle=False, seed=config.seed)
 
     model = RoleClassifier(input_dim=X_train.shape[1], n_classes=len(labels), dropout=config.dropout)
-    if config.standardize:
-        model.fit_standardization(X_train)  # training split only, so validation and test stay unseen
-    weights = inverse_frequency_weights(t_train, len(labels)) if config.class_weights else None
-    loss_fn = nn.CrossEntropyLoss(weight=weights, label_smoothing=config.label_smoothing)
+    model.fit_standardization(X_train)  # training split only, so validation and test stay unseen
+    loss_fn = nn.CrossEntropyLoss(label_smoothing=config.label_smoothing)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay)
 
     history: list[EpochStats] = []
@@ -178,23 +165,6 @@ def train(
     model.load_state_dict(best_state)
     model.eval()
     return TrainResult(model=model, labels=list(labels), config=config, best_epoch=best_epoch, history=history)
-
-
-def predict_classes(model: RoleClassifier, X: np.ndarray) -> np.ndarray:
-    """Most likely class index for each row of X."""
-    model.eval()
-    with torch.no_grad():
-        return model(torch.from_numpy(np.ascontiguousarray(X, dtype=np.float32))).argmax(dim=1).numpy()
-
-
-def train_baseline(X_train: np.ndarray, y_train: np.ndarray, C: float = 1.0, seed: int = 42) -> Pipeline:
-    """The linear baseline the MLP has to beat: logistic regression on the same embeddings.
-
-    Inputs are standardised like the MLP's, so the comparison is fair. C is the
-    inverse regularisation strength; choose it on the validation set.
-    """
-    model = make_pipeline(StandardScaler(), LogisticRegression(C=C, max_iter=5000, random_state=seed))
-    return model.fit(X_train, y_train)
 
 
 def main() -> None:

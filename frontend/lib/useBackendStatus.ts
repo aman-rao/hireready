@@ -1,12 +1,12 @@
 "use client";
 
 // Whether the backend can run interviews: Claude ready, Claude not set up or unreachable,
-// developer mocks, or the backend itself unreachable. One shared store, so the banner and
+// or the backend itself unreachable. One shared store, so the banner and
 // the setup page's "Analyze" button always agree, including after "Check again".
 import { useCallback, useSyncExternalStore } from "react";
 import { getHealth, type Health } from "@/lib/api";
 
-export type Mode = "loading" | "unreachable" | "live" | "mock" | "not_ready";
+export type Mode = "loading" | "unreachable" | "live" | "not_ready";
 
 interface Snapshot { health: Health | null; failed: boolean }
 
@@ -43,7 +43,6 @@ function subscribe(listener: () => void) {
 export function modeOf({ health, failed }: Snapshot): Mode {
   if (failed) return "unreachable";
   if (!health) return "loading";
-  if (health.mock_a || health.mock_b || health.llm.provider === "mock") return "mock";
   return health.llm.ready ? "live" : "not_ready";
 }
 
