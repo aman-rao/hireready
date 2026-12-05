@@ -53,6 +53,11 @@ export default function ProfilePage() {
                 </div>
               ))}
             </div>
+            {fit.unusual && (
+              <p role="note" className="m-0 text-sm leading-normal text-muted">
+                Your resume is unlike the resumes this model was trained on, so treat the role prediction with caution.
+              </p>
+            )}
             <p className="m-0 text-sm leading-normal text-muted">
               Predicted from your resume alone. The interview tests you against the role you’re applying for.
             </p>

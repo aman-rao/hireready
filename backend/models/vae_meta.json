@@ -1,0 +1,78 @@
+{
+  "model": {
+    "class": "ResumeVAE",
+    "input_dim": 384,
+    "hidden_dim": 128,
+    "latent_dim": 16
+  },
+  "threshold": 0.7298052906990051,
+  "features": {
+    "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+    "pooling": "windows of 254 tokens, 32 overlap, token-weighted mean, L2-normalised",
+    "text_prep": "normalize_text + drop non-alphanumeric lines"
+  },
+  "training": {
+    "config": {
+      "hidden_dim": 128,
+      "latent_dim": 16,
+      "beta": 1.0,
+      "learning_rate": 0.001,
+      "weight_decay": 0.0,
+      "batch_size": 64,
+      "max_epochs": 300,
+      "patience": 15,
+      "seed": 42
+    },
+    "best_epoch": 60,
+    "epochs_run": 75,
+    "best": {
+      "epoch": 60,
+      "train_loss": 188.15318116092013,
+      "train_recon": 161.09967707113583,
+      "train_kl": 27.05350488399175,
+      "val_loss": 186.48458074339104,
+      "val_recon": 160.00593837176737,
+      "val_kl": 26.478643440596947
+    }
+  },
+  "metrics": {
+    "threshold_percentile": 95.0,
+    "val_flag_rate": 0.05060918462980318,
+    "test_flag_rate": 0.05056179775280899,
+    "test_mean_score": 0.4210149645805359
+  },
+  "data": {
+    "dataset": "Resum\u00e9Atlas (raw text), MIT licence, arXiv:2406.18125",
+    "dataset_url": "https://media.githubusercontent.com/media/noran-mohamed/Resume-Classification-Dataset/53db09770ccb661a49fb2c3970ec7b2e83e5fe51/Dataset.csv",
+    "dataset_sha256": "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057",
+    "cleaning": {
+      "raw": 13389,
+      "short": 11,
+      "label_conflicts": 381,
+      "exact_duplicates": 1129,
+      "near_duplicates": 1072,
+      "near_duplicate_label_conflicts": 121,
+      "small_class_rows": 0,
+      "final": 10675
+    },
+    "split_sizes": {
+      "train": 8540,
+      "validation": 1067,
+      "test": 1068
+    },
+    "settings": {
+      "dataset_sha256": "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057",
+      "min_text_chars": 200,
+      "near_dup_cosine": 0.95,
+      "min_class_size": 30,
+      "split": [
+        0.8,
+        0.1,
+        0.1
+      ],
+      "seed": 42
+    }
+  },
+  "created": "2026-12-04",
+  "torch_version": "2.15.0+cpu"
+}
