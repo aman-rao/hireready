@@ -25,15 +25,17 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Load the encoder models and the FNN now, so the first user doesn't wait for them.
+    # Load the encoder models, the FNN and the VAE now, so the first user doesn't wait for them.
     if not (svc.MOCK_A and svc.MOCK_B):
         from app.encoders import warm_up
 
         await run_in_threadpool(warm_up)
     if not svc.MOCK_A:
         from app.fnn import load_fit_model
+        from app.vae import load_vae
 
         await run_in_threadpool(load_fit_model)
+        await run_in_threadpool(load_vae)
     # Check Claude now so a missing or bad API key shows up in the log at startup.
     llm = await run_in_threadpool(svc.check_llm)
     if not llm["ready"]:

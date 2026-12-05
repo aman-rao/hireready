@@ -34,6 +34,7 @@ class FitPrediction(BaseModel):
     predicted_role: str
     confidence: float  # 0-1
     top_roles: list[tuple[str, float]]
+    unusual: bool = False  # the VAE finds the resume unlike the training resumes: trust the role less
 
 
 class SkillGap(BaseModel):

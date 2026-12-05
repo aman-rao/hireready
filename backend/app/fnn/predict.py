@@ -10,6 +10,9 @@ training resumes are under SHORT_RESUME_CHARS characters), and predictions on
 it are unreliable. The FitPrediction schema has no field for that, so the API
 layer can call resume_too_short() and show a hint such as "add more detail
 for a better prediction".
+
+Unusual resumes: the resume VAE (app/vae) scores the same embedding, and
+FitPrediction.unusual is True when the resume is unlike the training resumes.
 """
 
 import logging
@@ -70,14 +73,18 @@ def predict_fit(profile: CandidateProfile) -> FitPrediction:
     if resume_too_short(profile):
         log.info("short resume (%d characters): role prediction may be unreliable", len(text.strip()))
 
+    from app.vae.predict import unusual_vectors  # imported here, not at the top: app.vae imports app.fnn
+
     model, labels = load_fit_model()
+    vectors = resume_vectors([text])  # one embedding, shared by the FNN and the VAE
     with torch.inference_mode():
-        logits = model(torch.from_numpy(resume_vectors([text])))
-        probs = torch.softmax(logits, dim=1)[0].numpy()
+        probs = torch.softmax(model(torch.from_numpy(vectors)), dim=1)[0].numpy()
+    unusual = bool(unusual_vectors(vectors)[0])
 
     top = np.argsort(-probs)[:TOP_ROLES]
     top_roles = [(labels[i], round(float(probs[i]), 4)) for i in top]
-    return FitPrediction(predicted_role=top_roles[0][0], confidence=top_roles[0][1], top_roles=top_roles)
+    return FitPrediction(predicted_role=top_roles[0][0], confidence=top_roles[0][1], top_roles=top_roles,
+                         unusual=unusual)
 
 
 def _reset() -> None:

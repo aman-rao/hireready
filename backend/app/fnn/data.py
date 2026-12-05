@@ -27,7 +27,6 @@ import hashlib
 import json
 import re
 import shutil
-import sys
 import tempfile
 import urllib.request
 from collections import Counter, defaultdict
@@ -115,7 +114,7 @@ def download(path: Path = RAW_PATH) -> Path:
 
 def load_raw(path: Path = RAW_PATH) -> list[tuple[str, str]]:
     """(role, resume text) pairs from the downloaded CSV."""
-    csv.field_size_limit(sys.maxsize)
+    csv.field_size_limit(2**31 - 1)  # sys.maxsize overflows a C long on Windows
     with open(path, newline="", encoding="utf-8-sig") as f:
         return [(row["Category"].strip(), row["Text"]) for row in csv.DictReader(f)]
 

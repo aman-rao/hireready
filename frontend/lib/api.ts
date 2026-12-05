@@ -5,7 +5,7 @@ export type Difficulty = "easy" | "medium" | "hard";
 export interface Experience { title: string; company: string; duration?: string | null; highlights: string[] }
 export interface CandidateProfile { name?: string | null; skills: string[]; experience: Experience[]; education: string[]; raw_text: string }
 export interface JobProfile { title: string; required_skills: string[]; nice_to_have: string[]; raw_text: string }
-export interface FitPrediction { predicted_role: string; confidence: number; top_roles: [string, number][] }
+export interface FitPrediction { predicted_role: string; confidence: number; top_roles: [string, number][]; unusual?: boolean }
 export interface SkillGap { matched: string[]; missing: string[]; extra: string[] }
 export interface Chunk {
   id: string; text: string; source: string; score: number;

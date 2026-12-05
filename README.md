@@ -12,6 +12,7 @@ interview with questions retrieved from a knowledge base. It ends with a scored 
 | LLM (decoder transformer) | Claude Haiku writes questions and follow-ups, grades answers, writes the report (`backend/app/agent/`) |
 | Encoder transformers | Sentence-transformer embeddings and a cross-encoder reranker (`backend/app/encoders/`) |
 | Feedforward network | PyTorch MLP that predicts the closest role from a resume embedding (`backend/app/fnn/`) |
+| Traditional GenAI (VAE) | Variational autoencoder over resume embeddings; flags resumes unlike the training data so the role prediction is shown with a caution (`backend/app/vae/`) |
 
 ## Run it
 
@@ -65,7 +66,7 @@ Sample files for the demo are in [docs/demo/](docs/demo/): a resume (`sample_res
 fictional candidate) and an ML Engineer job description (`sample_jd.txt`).
 
 1. Upload the resume, paste the job description, choose **Mixed**.
-2. Dashboard: the FNN's role prediction and the skill gaps.
+2. Dashboard: the FNN's role prediction and the skill gaps. (For an out-of-scope resume, the VAE adds a caution under the prediction.)
 3. Answer question 1 well, then open **Why this question?** to see the retrieved and reranked chunks.
 4. Answer question 2 briefly or weakly to trigger an adaptive follow-up.
 5. Report: overall score, per-question feedback and the prep plan.
@@ -80,7 +81,9 @@ python scripts/validate_kb.py            # check the knowledge base
 python scripts/try_interview.py          # a mock interview in the terminal
 ```
 
-The reranker evaluation (20 hand-labelled queries) and FNN training are in `backend/notebooks/`.
+The reranker evaluation (20 hand-labelled queries), FNN training and the VAE evaluation
+(`vae_ood.ipynb`: held-out roles vs. the FNN's confidence) are in `backend/notebooks/`.
+Retrain the VAE with `python -m app.vae.train`.
 
 ## Repo structure
 
@@ -95,15 +98,14 @@ backend/
     parsing/              # A: resume/JD parsing, skills, skill gap
     encoders/             # A: embeddings, reranker
     fnn/                  # A: role classifier
+    vae/                  # A: resume VAE (unusual-resume check)
     rag/                  # B: knowledge base format, chunking, retriever
     agent/                # B: LangGraph interview agent, prompts, rubric
   data/kb/                # B: knowledge-base sources (JSONL)
   data/eval/              # A: reranker evaluation queries
-  models/                 # A: fnn.pt, label_map.json
+  models/                 # A: fnn.pt, label_map.json, vae.pt, vae_meta.json
   scripts/                # B: ingest, validate_kb, try_interview
-  notebooks/              # A: FNN training, reranker eval
+  notebooks/              # A: FNN training, reranker eval, VAE eval
   tests/
 docs/demo/                # demo resume and job description
 ```
-
-Branching: `feat/<owner>-<thing>`, PRs to `main`, one reviewer per PR.
