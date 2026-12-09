@@ -1,11 +1,6 @@
-"""Rebuild the Chroma knowledge base from backend/data/kb/*.jsonl (spec 7.4, owner: B).
+"""Rebuild the Chroma KB from data/kb/*.jsonl, idempotently; invalid lines are skipped (owner: B).
 
-Run from the backend/ folder:
-    python scripts/ingest.py
-
-Idempotent: it drops and recreates the collection every run, and record IDs are
-derived from content, so running it twice gives the same result.
-Invalid lines are reported and skipped.
+Run from backend/: python scripts/ingest.py
 """
 
 import json

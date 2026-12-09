@@ -1,8 +1,4 @@
-"""LangGraph interview state (spec 7.5, owner: B).
-
-Kept here rather than in schemas.py because only the agent uses it.
-Fields beyond spec 7.5 are marked "added".
-"""
+"""LangGraph interview state and per-session locks (owner: B)."""
 
 import threading
 from typing import Literal, TypedDict
@@ -26,12 +22,7 @@ _locks_guard = threading.Lock()
 
 
 def session_lock(session_id: str) -> threading.Lock:
-    """One lock per session, so concurrent requests for the same session run one at a time.
-
-    The API runs requests in parallel threads. Without this, two GET /question
-    calls arriving together (e.g. a page refresh during prefetch) could both
-    generate a question, leaving the session with two unanswered questions.
-    """
+    """Parallel API threads could otherwise generate two questions for one session."""
     with _locks_guard:
         return _locks.setdefault(session_id, threading.Lock())
 
@@ -46,7 +37,7 @@ class InterviewState(TypedDict):
     candidate: CandidateProfile
     job: JobProfile
     skill_gap: SkillGap
-    fit: FitPrediction  # added: build_report needs it for InterviewReport.fit
+    fit: FitPrediction
     interview_type: InterviewType
     asked: list[Question]
     answers: list[str]
@@ -54,9 +45,9 @@ class InterviewState(TypedDict):
     current_difficulty: Difficulty
     follow_ups_used: int
     max_questions: int
-    context: dict[str, list[Chunk]]  # added: question_id -> retrieved chunks, for the UI and evaluation
-    topic: Topic | None  # added: the topic chosen for the question being generated
-    retrieved: list[Chunk]  # added: chunks retrieved for the question being generated
+    context: dict[str, list[Chunk]]  # question_id -> retrieved chunks
+    topic: Topic | None  # these two are for the question being generated
+    retrieved: list[Chunk]
 
 
 def new_interview_state(
@@ -69,7 +60,6 @@ def new_interview_state(
     max_questions: int = 5,
     starting_difficulty: Difficulty = "medium",
 ) -> InterviewState:
-    """A fresh state for a new session."""
     return InterviewState(
         session_id=session_id,
         candidate=candidate,

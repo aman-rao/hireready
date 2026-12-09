@@ -1,4 +1,4 @@
-"""Final interview report (spec 6.2, owner: B)."""
+"""Final interview report (owner: B)."""
 
 from pydantic import BaseModel
 
@@ -7,8 +7,7 @@ from app.agent.llm import complete_json
 from app.agent.state import InterviewState, session_lock
 from app.schemas import InterviewReport
 
-# session_id -> (number of answers it was built from, report). Reloading the
-# report page then returns the same report instead of a new LLM call.
+# session_id -> (answer count, report): page reloads don't re-call the LLM.
 _cache: dict[str, tuple[int, InterviewReport]] = {}
 
 
@@ -17,12 +16,7 @@ class _ReportOut(BaseModel):
 
 
 def build_report(state: InterviewState) -> InterviewReport:
-    """Spec 6.2. overall_score is the mean per-question score on the same 1-5 scale.
-
-    Cached per session: calling it again returns the same report until another
-    answer is recorded. Raises LLMConfigError / LLMError if Claude can't write
-    the prep plan; nothing is cached then, so the report can be requested again.
-    """
+    """Cached until a new answer is recorded. Raises LLMConfigError / LLMError (nothing cached then)."""
     with session_lock(state["session_id"]):
         cached = _cache.get(state["session_id"])
         if cached and cached[0] == len(state["feedback"]):

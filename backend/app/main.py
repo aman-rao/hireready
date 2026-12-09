@@ -1,7 +1,4 @@
-"""FastAPI app and routes (spec 6.3, owner: C).
-
-Run from backend/:  uvicorn app.main:app --reload
-"""
+"""FastAPI app and routes (owner: C). Run from backend/: uvicorn app.main:app --reload"""
 
 import logging
 import os
@@ -30,11 +27,11 @@ log = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    # Load the encoders, the FNN and the VAE now, so the first user doesn't wait for them.
+    # Preload models so the first user doesn't wait for them.
     await run_in_threadpool(warm_up)
     await run_in_threadpool(load_fit_model)
     await run_in_threadpool(load_vae)
-    # Check Claude now so a missing or bad API key shows up in the log at startup.
+    # Surface a missing or bad API key in the startup log.
     llm = await run_in_threadpool(check_llm)
     if not llm["ready"]:
         log.error("AI interviewer NOT READY: %s Interviews can't start until this is fixed.", llm["reason"])
@@ -49,15 +46,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# In-memory sessions (spec 6.3). Lost on restart; SQLite only if time allows.
+# In-memory sessions; lost on restart.
 SESSIONS: dict[str, dict] = {}
 
 MAX_UPLOAD = 5 * 1024 * 1024
-MAX_ANSWER_CHARS = 6000  # about 1,000 words, far more than a spoken answer; bounds LLM cost
+MAX_ANSWER_CHARS = 6000  # ~1,000 words; bounds LLM cost
 ALLOWED = (".pdf", ".docx", ".txt")
 
 
-# ---- API-only response models (not part of the shared contracts) ----
+# API-only response models (not part of the shared contracts)
 
 class SessionCreated(BaseModel):
     session_id: str
@@ -70,8 +67,8 @@ class SessionCreated(BaseModel):
 class QuestionResponse(BaseModel):
     done: bool                     # true -> the UI moves to the report
     question: Question | None = None
-    context: list[Chunk] = []      # retrieved + reranked chunks ("Why this question?")
-    number: int = 0                # 1-based position, for the progress bar
+    context: list[Chunk] = []      # reranked chunks for "Why this question?"
+    number: int = 0                # 1-based position
     total: int = 0
 
 
@@ -85,7 +82,7 @@ SETUP_HINT = "Add a valid ANTHROPIC_API_KEY to the .env file in the project root
 
 @app.exception_handler(LLMConfigError)
 async def llm_config_error(_: Request, exc: Exception):
-    # Retrying won't help: the key or model is wrong. Say so, and how to fix it.
+    # Not retryable: the key or model is wrong.
     log.error("LLM not configured: %s", exc)
     check_llm(force=True)  # refresh /api/health so the UI shows the problem
     return JSONResponse(status_code=503, content={
@@ -102,7 +99,7 @@ async def llm_error(_: Request, exc: Exception):
 
 @app.exception_handler(DocumentError)
 async def document_error(_: Request, exc: Exception):
-    # A's parser writes these messages for the user (e.g. "This PDF has no selectable text...").
+    # The parser's messages are written to be shown to the user.
     return JSONResponse(status_code=422, content={"detail": str(exc)})
 
 
@@ -115,7 +112,7 @@ def _get(session_id: str) -> dict:
 
 @app.get("/api/health")
 def health():
-    # llm.ready false: Claude can't run interviews (llm.reason says why); the UI shows a banner.
+    # The UI shows a banner when llm.ready is false.
     return {"status": "ok", "llm": check_llm()}
 
 
@@ -125,7 +122,7 @@ async def create_session(
     interview_type: InterviewType = Form("mixed"),
     num_questions: int = Form(5),
     resume: UploadFile | None = File(None),
-    resume_text: str | None = Form(None),  # paste-text fallback (spec 7.1)
+    resume_text: str | None = Form(None),  # paste-text fallback
 ):
     if not jd_text.strip():
         raise HTTPException(422, "Please paste a job description.")
@@ -153,8 +150,7 @@ async def create_session(
             detail, code = f"The AI interviewer is unavailable right now: {llm['reason']}", "llm_unavailable"
         return JSONResponse(status_code=503, content={"detail": detail, "code": code})
 
-    # Parsing (LLM calls) and the FNN are slow and blocking; run them off the event loop
-    # so other requests aren't frozen meanwhile.
+    # Slow blocking work; keep it off the event loop.
     candidate, job = await run_in_threadpool(parse_documents, data, filename, jd_text)
     fit = await run_in_threadpool(predict_fit, candidate)
     gap = compute_skill_gap(candidate, job)
@@ -170,7 +166,7 @@ async def create_session(
 @app.get("/api/session/{session_id}/question", response_model=QuestionResponse)
 def get_question(session_id: str):
     state = _get(session_id)
-    # next_question is idempotent: before an answer it returns the same question.
+    # Idempotent: returns the same question until it is answered.
     q = next_question(state)
     total = state["max_questions"]
     if q is None:

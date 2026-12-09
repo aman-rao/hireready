@@ -1,7 +1,6 @@
 "use client";
 
-// "Why this question?": the retrieved + reranked chunks behind the current question.
-// Shows how far the cross-encoder moved each chunk when metadata.pre_rerank_rank is present.
+// "Why this question?": the retrieved chunks and how far the reranker moved each one.
 import { useState } from "react";
 import type { Chunk } from "@/lib/api";
 import ModelTag from "@/components/ModelTag";
@@ -39,8 +38,7 @@ export default function WhyPanel({ chunks }: { chunks: Chunk[] }) {
             <ol className="m-0 flex list-none flex-col gap-2.5 p-0">
               {chunks.map((c, i) => {
                 const now = i + 1;
-                // Movement compares positions within the chunk's own search (questions and docs are
-                // searched separately): metadata.rank after reranking vs pre_rerank_rank before.
+                // Ranks are within each chunk's own search (questions and docs are searched separately).
                 const rank = typeof c.metadata.rank === "number" ? c.metadata.rank : now;
                 const move = movement(rank, c.metadata.pre_rerank_rank as number | undefined);
                 return (

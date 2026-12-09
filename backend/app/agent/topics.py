@@ -1,10 +1,4 @@
-"""Choose what each question is about (owner: B).
-
-Technical topics come from the skill gap: missing skills and matched skills are
-interleaved, missing first, so the interview probes both the gaps and the
-skills the candidate claims. Behavioral topics cycle through common themes.
-"mixed" interviews alternate, starting with technical.
-"""
+"""Pick each question's topic (owner: B): skill-gap skills (missing first) or behavioral themes; "mixed" alternates."""
 
 import re
 
@@ -28,7 +22,7 @@ def _interleave(a: list[str], b: list[str]) -> list[str]:
 
 
 def _first_option(skill: str) -> str:
-    """'PyTorch or TensorFlow' -> 'PyTorch': ask about one concrete skill that the KB can filter on."""
+    """'PyTorch or TensorFlow' -> 'PyTorch' (one skill the KB can filter on)."""
     return re.split(r"\s+or\s+", skill, maxsplit=1, flags=re.IGNORECASE)[0].strip() or skill
 
 
@@ -46,7 +40,7 @@ def technical_skills(state: InterviewState) -> list[str]:
 
 
 def select_topic(state: InterviewState) -> Topic:
-    """The topic for the next new (non-follow-up) question."""
+    """Topic for the next non-follow-up question."""
     main_questions = [q for q in state["asked"] if not q.is_follow_up]
     n = len(main_questions)
 

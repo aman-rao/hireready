@@ -1,7 +1,6 @@
 "use client";
 
-// Holds the current session across pages. Saved in sessionStorage so a page
-// refresh keeps you in the interview (the backend keeps the rest in memory).
+// Current session, kept in sessionStorage so a page refresh stays in the interview.
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import type { Feedback, InterviewType, Question, SessionCreated } from "@/lib/api";
 

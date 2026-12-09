@@ -1,15 +1,6 @@
-"""Structured profile extraction (spec 6.2 / 7.1, owner: A).
+"""Resume and job description -> CandidateProfile / JobProfile via Claude (owner: A).
 
-parse_documents() turns an uploaded resume and a pasted job description into a
-CandidateProfile and a JobProfile. Text comes from extract.py; the structure
-comes from Claude via app.agent.llm.complete_json (validated output, one retry
-on a validation failure). Every skill is then mapped to its canonical name by
-skills.normalize_skills.
-
-If a Claude call fails temporarily (network, rate limit), a rule-based
-extractor fills in what it can (name and known skills). A missing or invalid
-API key (LLMConfigError) is not covered up: it is raised, and the API tells
-the user the AI interviewer isn't set up.
+Transient LLM failures fall back to rule-based extraction; LLMConfigError is re-raised.
 """
 
 import logging
@@ -33,14 +24,13 @@ MAX_HIGHLIGHTS = 4
 MAX_EDUCATION = 6
 
 
-# --- LLM output formats -----------------------------------------------------
-# The profile fields without raw_text, which is filled in from the source text.
+# LLM output formats: the profile fields minus raw_text.
 
 
 class _ResumeOut(BaseModel):
-    # Asked first, so the model decides what the document is before extracting from it.
+    # First, so the model classifies the document before extracting.
     is_resume: bool = True
-    document_type: str | None = None  # what it looks like instead, e.g. "invoice"; for logs and messages
+    document_type: str | None = None  # e.g. "invoice"; used in the rejection message
     name: str | None = None
     skills: list[str] = Field(default_factory=list)
     experience: list[Experience] = Field(default_factory=list)
@@ -55,9 +45,7 @@ class _JobOut(BaseModel):
     nice_to_have: list[str] = Field(default_factory=list)
 
 
-# --- Guardrails -------------------------------------------------------------
-# Upload checks in extract.py confirm the file is readable; these confirm it is
-# the right kind of document. Messages are shown to the user (DocumentError).
+# Guardrails: user-facing messages for the wrong kind of document.
 
 NOT_RESUME = (
     "This doesn't look like a resume{kind}. Upload your resume or CV, or paste its text."
@@ -85,7 +73,7 @@ def _kind(document_type: str | None) -> str:
     return f" (it looks like {article} {t.lower()})"
 
 
-# --- Rule-based fallbacks ---------------------------------------------------
+# Rule-based fallbacks
 
 
 def _first_line(text: str) -> str:
@@ -111,24 +99,18 @@ def _rule_based_job(text: str) -> _JobOut:
     return _JobOut(title=title[:80], required_skills=find_skills(text))
 
 
-# --- Extraction -------------------------------------------------------------
-
-
 def _complete_or_fallback(system: str, user: str, schema, fallback, what: str):
     try:
         return complete_json(system, user, schema)
     except LLMConfigError:
-        raise  # no key / bad key: report it, don't hide it behind the rule-based extractor
+        raise  # bad/missing key must surface, not be hidden by the fallback
     except LLMError:
         log.exception("%s extraction failed; using rule-based extraction", what)
         return fallback()
 
 
 def extract_candidate(text: str) -> CandidateProfile:
-    """Structured profile from normalised resume text.
-
-    Raises DocumentError if the text isn't a resume, or has no skills and no experience.
-    """
+    """Raises DocumentError if the text isn't a resume or has no skills and no experience."""
     out = _complete_or_fallback(
         prompts.RESUME_SYSTEM,
         prompts.RESUME_USER.format(text=text),
@@ -147,7 +129,7 @@ def extract_candidate(text: str) -> CandidateProfile:
     ]
     skills = normalize_skills(out.skills)[:MAX_SKILLS]
     if not skills and not experience:
-        # The interview is built from skills and experience; with neither there is nothing to ask about.
+        # Nothing to build an interview from.
         raise DocumentError(EMPTY_RESUME)
     return CandidateProfile(
         name=(out.name or "").strip() or None,
@@ -159,10 +141,7 @@ def extract_candidate(text: str) -> CandidateProfile:
 
 
 def extract_job(text: str) -> JobProfile:
-    """Structured requirements from normalised job-description text.
-
-    Raises DocumentError if the text isn't a job description, or names no skills.
-    """
+    """Raises DocumentError if the text isn't a job description or names no skills."""
     out = _complete_or_fallback(
         prompts.JOB_SYSTEM,
         prompts.JOB_USER.format(text=text),
@@ -179,7 +158,7 @@ def extract_job(text: str) -> JobProfile:
     # A skill listed as both required and nice-to-have counts as required.
     nice = [s for s in normalize_skills(out.nice_to_have) if s.lower() not in required_keys][:MAX_JOB_SKILLS]
     if not required and not nice:
-        # The interview's technical topics come from the job's skills.
+        # Technical topics come from the job's skills.
         raise DocumentError(EMPTY_JOB)
     return JobProfile(
         title=out.title.strip() or "Unspecified role",
@@ -192,11 +171,7 @@ def extract_job(text: str) -> JobProfile:
 def parse_documents(
     resume_bytes: bytes, resume_filename: str | None, jd_text: str
 ) -> tuple[CandidateProfile, JobProfile]:
-    """Spec 6.2. Parse the uploaded resume and the pasted job description.
-
-    Raises DocumentError (a ValueError) with a user-facing message if either
-    input has no usable text. The two LLM calls run in parallel.
-    """
+    """Parse both inputs (LLM calls in parallel). Raises DocumentError on unusable input."""
     resume_text = extract_text(resume_bytes, resume_filename)
     job_text = normalize_text(jd_text or "")
     if len(job_text) < MIN_CHARS:

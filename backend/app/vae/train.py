@@ -1,12 +1,4 @@
-"""Training the resume VAE (owner: A).
-
-Trains on the role classifier's training embeddings (app.fnn.data.load_prepared),
-without labels, and uses the same loop pattern as app/fnn/train.py: a
-DataLoader, Adam, and early stopping on validation loss with the best weights
-restored.
-
-The novelty threshold is the THRESHOLD_PERCENTILE-th percentile of validation
-scores, so about 5% of normal resumes are flagged. It's saved with the model.
+"""Train the resume VAE (unlabelled, Adam, early stopping) and fit its novelty threshold (owner: A).
 
 Run from backend/:  python -m app.vae.train
 """
@@ -21,19 +13,19 @@ from torch.utils.data import DataLoader, TensorDataset
 from app.fnn.train import set_seed
 from app.vae.model import ResumeVAE, vae_loss
 
-THRESHOLD_PERCENTILE = 95.0
+THRESHOLD_PERCENTILE = 95.0  # of validation scores: ~5% of normal resumes get flagged
 
 
 @dataclass
 class VAEConfig:
     hidden_dim: int = 128
     latent_dim: int = 16
-    beta: float = 1.0  # weight on the KL term; 1 is the standard ELBO
+    beta: float = 1.0  # KL weight; 1 = standard ELBO
     learning_rate: float = 1e-3
     weight_decay: float = 0.0
     batch_size: int = 64
     max_epochs: int = 300
-    patience: int = 15  # epochs without validation-loss improvement before stopping
+    patience: int = 15  # epochs without val-loss improvement before stopping
     seed: int = 42
 
 
@@ -50,7 +42,7 @@ class VAEEpochStats:
 
 @dataclass
 class VAETrainResult:
-    model: ResumeVAE  # with the best weights restored, in eval mode
+    model: ResumeVAE  # best weights restored, eval mode
     config: VAEConfig
     best_epoch: int
     history: list[VAEEpochStats] = field(default_factory=list)
@@ -70,7 +62,7 @@ def _loader(X: np.ndarray, batch_size: int, shuffle: bool, seed: int) -> DataLoa
 
 
 def _run_epoch(loader: DataLoader, model: ResumeVAE, beta: float, optimizer=None) -> tuple[float, float, float]:
-    """Mean (total, reconstruction, KL) loss over one pass; trains when an optimizer is given."""
+    """Mean (total, recon, KL) over one pass; trains if an optimizer is given."""
     model.train(optimizer is not None)
     sums, n = np.zeros(3), 0
     with torch.set_grad_enabled(optimizer is not None):
@@ -86,10 +78,7 @@ def _run_epoch(loader: DataLoader, model: ResumeVAE, beta: float, optimizer=None
 
 
 def train_vae(X_train: np.ndarray, X_val: np.ndarray, config: VAEConfig | None = None, log=None) -> VAETrainResult:
-    """Train a ResumeVAE with Adam and early stopping on validation loss.
-
-    log, if given, is called with each epoch's VAEEpochStats.
-    """
+    """Train with early stopping, restoring the best weights. log(VAEEpochStats) is called per epoch."""
     config = config or VAEConfig()
     set_seed(config.seed)
     train_loader = _loader(X_train, config.batch_size, shuffle=True, seed=config.seed)
@@ -103,7 +92,7 @@ def train_vae(X_train: np.ndarray, X_val: np.ndarray, config: VAEConfig | None =
     best_loss, best_epoch, best_state = float("inf"), 0, None
     for epoch in range(1, config.max_epochs + 1):
         train_stats = _run_epoch(train_loader, model, config.beta, optimizer)
-        val_stats = _run_epoch(val_loader, model, config.beta)  # eval mode: z = mu, so it's deterministic
+        val_stats = _run_epoch(val_loader, model, config.beta)  # eval mode: z = mu, deterministic
         stats = VAEEpochStats(epoch, *train_stats, *val_stats)
         history.append(stats)
         if log:
@@ -122,19 +111,18 @@ def train_vae(X_train: np.ndarray, X_val: np.ndarray, config: VAEConfig | None =
 
 
 def novelty_scores(model: ResumeVAE, X: np.ndarray) -> np.ndarray:
-    """ResumeVAE.score for each row of X (deterministic)."""
     model.eval()
     with torch.no_grad():
         return model.score(torch.from_numpy(np.ascontiguousarray(X, dtype=np.float32))).numpy()
 
 
 def fit_threshold(model: ResumeVAE, X_val: np.ndarray, percentile: float = THRESHOLD_PERCENTILE) -> float:
-    """Score above which a resume is flagged: the given percentile of validation scores."""
+    """Flagging threshold: the given percentile of validation scores."""
     return float(np.percentile(novelty_scores(model, X_val), percentile))
 
 
 def main() -> None:
-    """Train with the default settings, set the threshold on validation, check on test, and save."""
+    """Train with defaults, set the threshold on validation, check on test, save."""
     from app.fnn.data import load_prepared
     from app.vae.predict import META_FILE, MODELS_DIR, WEIGHTS_FILE, save_vae
 

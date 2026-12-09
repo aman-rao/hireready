@@ -17,12 +17,11 @@ def get_client():
 
 
 def get_collection():
-    """The knowledge-base collection. Raises if ingest.py has not been run."""
+    """Raises if ingest.py has not been run."""
     return get_client().get_collection(COLLECTION_NAME)
 
 
 def recreate_collection():
-    """Drop and recreate the collection; used by ingest.py for an idempotent rebuild."""
     client = get_client()
     if COLLECTION_NAME in [c if isinstance(c, str) else c.name for c in client.list_collections()]:
         client.delete_collection(COLLECTION_NAME)

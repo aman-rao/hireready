@@ -1,13 +1,6 @@
-"""Shared encoder models (spec 7.2, owner: A).
+"""Per-process bi-encoder and cross-encoder, lazily loaded and shared (owner: A).
 
-One SentenceTransformer (bi-encoder, for embeddings) and one CrossEncoder (for
-reranking) per process, loaded on first use and shared by retrieval, ingestion
-and the FNN. Call warm_up() at app startup so the first request doesn't pay
-the loading cost.
-
-Model names come from EMBEDDING_MODEL and RERANKER_MODEL in .env, with the
-spec's models as defaults. The Chroma index must be built with the same
-embedding model: after changing it, re-run scripts/ingest.py.
+Changing EMBEDDING_MODEL requires re-running scripts/ingest.py.
 """
 
 import logging
@@ -26,11 +19,11 @@ _reranker = None
 
 
 def get_embedder():
-    """The shared SentenceTransformer, loaded on first call. Safe to call from several threads."""
+    """Thread-safe."""
     global _embedder
     if _embedder is None:
         with _lock:
-            if _embedder is None:  # another thread may have loaded it while we waited
+            if _embedder is None:  # another thread may have loaded it meanwhile
                 from sentence_transformers import SentenceTransformer
 
                 _embedder = _timed_load(SentenceTransformer, EMBEDDING_MODEL)
@@ -38,7 +31,7 @@ def get_embedder():
 
 
 def get_reranker():
-    """The shared CrossEncoder, loaded on first call. Safe to call from several threads."""
+    """Thread-safe."""
     global _reranker
     if _reranker is None:
         with _lock:
@@ -50,13 +43,10 @@ def get_reranker():
 
 
 def warm_up() -> dict:
-    """Load both models and run one tiny inference each, so later calls are fast.
-
-    Call from the FastAPI startup hook. Returns the loaded models' details for logging.
-    """
+    """Load both models at startup; returns model details for logging."""
     start = time.perf_counter()
     embedder, reranker = get_embedder(), get_reranker()
-    # The first inference initialises tokenizer and backend state; do it now, not on a user request.
+    # The first inference initialises backend state; pay that now, not on a request.
     embedder.encode(["warm up"], show_progress_bar=False)
     reranker.predict([("warm up", "warm up")], show_progress_bar=False)
     info = {

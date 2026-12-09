@@ -1,23 +1,4 @@
-"""FNN training data: download, clean, de-duplicate, split and embed ResuméAtlas (spec 7.3, owner: A).
-
-Dataset choice and the evidence behind it: ResuméAtlas (MIT), raw text, all
-role categories (Heakl et al., arXiv:2406.18125). The file is pinned to one
-commit and checked by SHA-256, so a changed upstream file fails loudly.
-
-Pipeline (build()):
-1. download the pinned CSV into backend/.cache/ (git-ignored; the
-   data contains personal details and must not be committed)
-2. clean each resume with features.prepare_text, the same cleanup used for
-   uploaded resumes
-3. drop very short texts, exact duplicates (keeping one copy), and texts that
-   appear under more than one label
-4. embed every resume (features.resume_vectors)
-5. drop near-duplicates: resumes with cosine similarity >= NEAR_DUP_COSINE are
-   grouped; a group keeps one copy, or none if its labels disagree. Sampled
-   pairs above the threshold were the same resume re-OCR'd from another layout,
-   so leaving them in would leak copies between train and test.
-6. drop classes with fewer than MIN_CLASS_SIZE resumes
-7. stratified 80/10/10 train/validation/test split with a fixed seed
+"""FNN training data: download, clean, de-duplicate, embed and split ResuméAtlas (owner: A).
 
 Run from backend/:  python -m app.fnn.data
 """
@@ -42,14 +23,15 @@ DATASET_URL = (
     "https://media.githubusercontent.com/media/noran-mohamed/Resume-Classification-Dataset/"
     "53db09770ccb661a49fb2c3970ec7b2e83e5fe51/Dataset.csv"
 )
+# Pinned commit + checksum, so a changed upstream file fails loudly.
 DATASET_SHA256 = "59ba0dcff6fa640c0f7d35edf7f97f0f1eaa789fd72eb6eb793198e5d326c057"
 
-CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"
+CACHE_DIR = Path(__file__).resolve().parents[2] / ".cache"  # git-ignored: the data has personal details
 RAW_PATH = CACHE_DIR / "resume_atlas_raw.csv"
 PREPARED_PATH = CACHE_DIR / "fnn_dataset.npz"
 
 MIN_TEXT_CHARS = 200
-NEAR_DUP_COSINE = 0.95
+NEAR_DUP_COSINE = 0.95  # pairs above this were the same resume re-OCR'd; would leak train -> test
 MIN_CLASS_SIZE = 30
 SPLIT = (0.8, 0.1, 0.1)  # train, validation, test
 SEED = 42
@@ -57,7 +39,7 @@ SEED = 42
 
 @dataclass
 class PreparedData:
-    """Embedded, de-duplicated and split training data. X arrays are float32, y arrays are role names."""
+    """Split training data: X float32 embeddings, y role names."""
 
     X_train: np.ndarray
     y_train: np.ndarray
@@ -65,12 +47,12 @@ class PreparedData:
     y_val: np.ndarray
     X_test: np.ndarray
     y_test: np.ndarray
-    labels: list[str]  # sorted role names
+    labels: list[str]
     stats: dict = field(default_factory=dict)  # row counts at each cleaning step
-    meta: dict = field(default_factory=dict)  # how the data was made; checked when loading the cache
+    meta: dict = field(default_factory=dict)  # checked when loading the cache
 
     def describe(self) -> dict:
-        """Where the data came from and how it was split, for the saved model's metadata."""
+        """Data provenance and split, for the saved model's metadata."""
         return {
             "dataset": "ResuméAtlas (raw text), MIT licence, arXiv:2406.18125",
             "dataset_url": DATASET_URL,
@@ -93,7 +75,7 @@ def _sha256(path: Path) -> str:
 
 
 def download(path: Path = RAW_PATH) -> Path:
-    """Download the pinned dataset file unless a verified copy is already cached."""
+    """Download the pinned dataset unless a verified copy is cached."""
     if path.exists() and _sha256(path) == DATASET_SHA256:
         return path
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -123,7 +105,7 @@ def load_raw(path: Path = RAW_PATH) -> list[tuple[str, str]]:
 
 
 def _dedupe_key(text: str) -> str:
-    """Text compared for exact duplicates: lower case, punctuation and spacing ignored."""
+    """Lower-cased text without punctuation or extra spacing."""
     return " ".join(re.sub(r"[^\w\s]", " ", text.lower()).split())
 
 
@@ -149,7 +131,7 @@ def clean_and_dedupe(records: list[tuple[str, str]]) -> tuple[list[str], list[st
 
 
 def near_duplicate_groups(X: np.ndarray, threshold: float = NEAR_DUP_COSINE, block: int = 1024) -> np.ndarray:
-    """Group id for each row: rows linked by cosine >= threshold share a group (X must be unit-length)."""
+    """Union-find group id per row; rows with cosine >= threshold share a group (X must be unit-length)."""
     parent = np.arange(len(X))
 
     def find(i: int) -> int:
@@ -209,7 +191,7 @@ def _meta() -> dict:
 
 
 def build(progress=None) -> PreparedData:
-    """Run the whole pipeline (several minutes, mostly embedding) and save the result to PREPARED_PATH."""
+    """Run the full pipeline (several minutes) and cache it to PREPARED_PATH."""
     texts, labels, stats = clean_and_dedupe(load_raw(download()))
     X = resume_vectors(texts, progress=progress)
 
@@ -244,7 +226,7 @@ def _save(data: PreparedData, path: Path = PREPARED_PATH) -> None:
 
 
 def load_prepared(path: Path = PREPARED_PATH, progress=None) -> PreparedData:
-    """The cached prepared data, rebuilt first if it is missing or was made with different settings."""
+    """Cached data, rebuilt if missing or made with different settings."""
     if path.exists():
         with np.load(path) as f:
             info = json.loads(str(f["info"]))

@@ -1,7 +1,6 @@
 "use client";
 
-// Screens 3 + 4: the interview loop. Shows a question with its RAG context,
-// then the feedback for the answer, then the next question.
+// Screens 3 + 4: a question with its RAG context, then feedback, then the next question.
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";

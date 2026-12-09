@@ -1,11 +1,6 @@
-"""Plain-text extraction from uploaded resumes (spec 7.1, owner: A).
+"""Plain-text extraction from PDF, DOCX and text uploads (owner: A).
 
-extract_text() turns the bytes of a PDF, DOCX or plain-text file into clean
-text for the LLM extraction step. normalize_text() applies the same cleanup to
-text that arrives as a string, such as the pasted job description.
-
-Problems the user can fix (wrong file type, scanned PDF, empty file) raise
-DocumentError, a ValueError whose message is written to be shown in the UI.
+User-fixable problems raise DocumentError, whose message is shown in the UI.
 """
 
 import io
@@ -20,10 +15,10 @@ from docx.table import Table
 from docx.text.paragraph import Paragraph
 from pdfplumber.utils.exceptions import PdfminerException
 
-MAX_BYTES = 10 * 1024 * 1024  # reject uploads above 10 MB
-MAX_PDF_PAGES = 20  # resumes are 1-3 pages; ignore anything past this
-MAX_CHARS = 30_000  # cap on extracted text sent on to the LLM
-MIN_CHARS = 50  # less than this means there is no usable text
+MAX_BYTES = 10 * 1024 * 1024
+MAX_PDF_PAGES = 20  # resumes are 1-3 pages
+MAX_CHARS = 30_000  # cap on text sent to the LLM
+MIN_CHARS = 50  # below this there is no usable text
 
 PASTE_HINT = "Paste your resume text instead."
 
@@ -40,16 +35,8 @@ class DocumentError(ValueError):
     """The upload can't be turned into text. The message is safe to show the user."""
 
 
-# --- Public API -------------------------------------------------------------
-
-
 def extract_text(data: bytes, filename: str | None = None) -> str:
-    """Return the normalised text of a PDF, DOCX or plain-text upload.
-
-    The format comes from the file's leading bytes, with the extension used to
-    give a helpful message when they disagree. A missing filename is treated as
-    pasted text. Raises DocumentError if no usable text can be extracted.
-    """
+    """Normalised text of an upload; format is sniffed from bytes. Raises DocumentError."""
     if not data:
         raise DocumentError(f"The file is empty. {PASTE_HINT}")
     if len(data) > MAX_BYTES:
@@ -72,21 +59,13 @@ def extract_text(data: bytes, filename: str | None = None) -> str:
 
 
 def normalize_text(text: str, max_chars: int = MAX_CHARS) -> str:
-    """Clean extracted text: unify characters and whitespace, drop blank runs, cap length.
-
-    NFKC turns PDF ligatures (e.g. "ﬁ") and full-width characters into their
-    plain forms. Line breaks are kept because resume structure lives in them.
-    """
-    text = unicodedata.normalize("NFKC", text)
+    """Unify characters and whitespace, drop blank runs, cap length; line breaks are kept."""
+    text = unicodedata.normalize("NFKC", text)  # folds PDF ligatures like "ﬁ"
     text = text.replace("\r\n", "\n").replace("\r", "\n")
-    # Drop control characters except newline and tab.
     text = "".join(ch for ch in text if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
     lines = [re.sub(r"[ \t ]+", " ", line).strip() for line in text.split("\n")]
     text = re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
     return _truncate(text, max_chars)
-
-
-# --- Format detection -------------------------------------------------------
 
 
 def _suffix(filename: str | None) -> str:
@@ -95,9 +74,9 @@ def _suffix(filename: str | None) -> str:
 
 def _detect_format(data: bytes, suffix: str) -> str:
     """Return "pdf", "docx" or "text", or raise DocumentError for anything else."""
-    if b"%PDF-" in data[:1024]:  # the PDF spec allows the header anywhere in the first 1 KB
+    if b"%PDF-" in data[:1024]:  # the header may be anywhere in the first 1 KB
         return "pdf"
-    if data.startswith(b"PK\x03\x04"):  # a zip archive, which is what .docx is
+    if data.startswith(b"PK\x03\x04"):  # zip, i.e. .docx
         if suffix in ("", ".docx"):
             return "docx"
         raise DocumentError(UNSUPPORTED_HINTS.get(suffix, _unsupported(suffix)))
@@ -117,9 +96,6 @@ def _detect_format(data: bytes, suffix: str) -> str:
 
 def _unsupported(suffix: str) -> str:
     return f"{suffix or 'This'} files aren't supported. Upload a PDF, .docx or .txt file, or {PASTE_HINT.lower()}"
-
-
-# --- Extractors -------------------------------------------------------------
 
 
 def _pdf_text(data: bytes) -> str:
@@ -146,7 +122,7 @@ def _docx_text(data: bytes) -> str:
             seen_headers.add(header)
             parts.append(header)
 
-    # Body paragraphs and tables in document order; skills are often laid out in tables.
+    # Include tables, in document order: skills often live in them.
     for block in document.iter_inner_content():
         if isinstance(block, Paragraph):
             parts.append(block.text)
@@ -172,12 +148,12 @@ def _table_rows(table: Table) -> list[str]:
 
 
 def _plain_text(data: bytes) -> str:
-    # utf-8-sig drops a byte-order mark if there is one.
+    # utf-8-sig drops a BOM if present.
     return data.decode("utf-8-sig", errors="replace")
 
 
 def _truncate(text: str, max_chars: int) -> str:
-    """Cut to max_chars, at the last line break before the limit when there is one."""
+    """Cut to max_chars, preferring the last line break."""
     if len(text) <= max_chars:
         return text
     cut = text.rfind("\n", 0, max_chars)

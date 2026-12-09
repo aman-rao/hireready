@@ -1,0 +1,107 @@
+HireReady: how to install, run and test
+=======================================
+
+HireReady runs a personalised mock interview from a resume and a job description.
+It runs locally: a Python backend (FastAPI) and a web frontend (Next.js).
+Every interview step uses Claude, so an Anthropic API key is required.
+
+
+1. REQUIREMENTS
+---------------
+- Python 3.13
+- Node.js 22 (includes npm)
+- An Anthropic API key (console.anthropic.com). A full interview costs a few cents.
+- Internet access: pip downloads PyTorch, and the two encoder models (about 180 MB)
+  download the first time ingest.py or the backend runs
+- About 2.5 GB of free disk space (mostly PyTorch in the virtual environment)
+
+
+2. ADD THE API KEY
+------------------
+In the project's root folder (the one containing backend/ and frontend/):
+
+  1. Copy .env.example to a new file named .env
+  2. Open .env and put your key after ANTHROPIC_API_KEY=
+       ANTHROPIC_API_KEY=sk-ant-...
+
+Leave the other settings as they are.
+
+
+3. START THE BACKEND (terminal 1)
+---------------------------------
+  cd backend
+  python -m venv .venv
+
+  Activate the virtual environment (pick the line for your shell):
+    Windows PowerShell:   .venv\Scripts\Activate.ps1
+    Windows Git Bash:     source .venv/Scripts/activate
+    macOS / Linux:        source .venv/bin/activate
+
+  pip install -r requirements.txt
+  python scripts/ingest.py
+  uvicorn app.main:app --port 8000
+
+Notes:
+- pip install takes a few minutes (it downloads PyTorch).
+- ingest.py builds the local search index of interview questions (backend/chroma/).
+  Run it once; it takes about a minute and prints "Ingested 387 chunks".
+- The backend is ready when it prints "Application startup complete".
+  It checks the API key at startup and logs a warning if the key is missing or invalid.
+- Leave this terminal running.
+
+
+4. START THE FRONTEND (terminal 2)
+----------------------------------
+  cd frontend
+  npm ci
+  npm run dev
+
+Then open http://localhost:3000 in a browser.
+
+
+5. TRY IT
+---------
+Sample files are in docs/demo/:
+  - sample_resume.pdf   (a fictional data scientist's resume)
+  - sample_jd.txt       (an ML Engineer job description)
+
+  1. Setup: upload sample_resume.pdf, paste the text of sample_jd.txt into the job
+     description box, choose "Mixed" and 3 questions, then click "Analyze my resume".
+  2. Profile: shows the predicted role (feedforward network), the skills you match and
+     the skills you're missing. Click "How it works" (top right) to see which course
+     topic powers each part.
+  3. Interview: answer the first question properly, then open "Why this question?" to
+     see the knowledge-base passages it was based on and how the reranker ordered them.
+  4. Feedback: each answer is scored 1-5. Give a very short or weak answer to the next
+     question and the interviewer asks a follow-up.
+  5. Report: overall score, per-question feedback and a prep plan.
+
+Optional (the VAE): start a new session with a resume from a field far from tech,
+for example a marine biologist's. The profile page adds a caution that the resume is
+unlike the training data, so the role prediction should be treated carefully.
+
+
+6. TROUBLESHOOTING
+------------------
+- A banner says Claude isn't set up or reachable:
+    check ANTHROPIC_API_KEY in .env (root folder), restart the backend, then click
+    "Check again" in the banner.
+- "Can't reach the backend": the backend isn't running on port 8000 (step 3).
+- Questions appear but "Why this question?" is empty, and the backend terminal shows
+  "retrieval failed" with "Collection [interview_kb] does not exist": the search index
+  wasn't built. Run python scripts/ingest.py (from backend/, with the virtual
+  environment active), then start a new session.
+- Port 8000 or 3000 already in use: stop the other program, or run the backend with
+  --port 8001 and start the frontend with NEXT_PUBLIC_API_URL=http://localhost:8001.
+- Sessions are kept in memory, so restarting the backend ends any interview in progress.
+
+
+7. OPTIONAL: RETRAIN THE MODELS
+-------------------------------
+The trained models are included in backend/models/ and are used as they are.
+To retrain them, from backend/ with the virtual environment active:
+  python -m app.fnn.train     (role classifier; first run downloads and embeds the
+                               dataset, which takes several minutes)
+  python -m app.vae.train     (VAE; run after the classifier)
+Retraining replaces the included models in backend/models/, so results may differ
+slightly from the numbers in our presentation.

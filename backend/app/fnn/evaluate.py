@@ -1,10 +1,4 @@
-"""Evaluating the role classifier (spec 7.3, owner: A).
-
-Standard scikit-learn metrics, plus two checks for the dashboard:
-- top-k accuracy: the dashboard shows the top 3 roles, not just one
-- calibration: the dashboard shows a confidence, so it should be honest
-  (expected calibration error, ECE)
-"""
+"""Role classifier metrics: accuracy/F1, top-k accuracy and calibration (ECE) (owner: A)."""
 
 import numpy as np
 import torch
@@ -14,7 +8,7 @@ from app.fnn.model import RoleClassifier
 
 
 def mlp_probabilities(model: RoleClassifier, X: np.ndarray) -> np.ndarray:
-    """Softmax probabilities, shape (n, n_classes), columns in the model's label order."""
+    """Softmax probabilities, shape (n, n_classes)."""
     model.eval()
     with torch.no_grad():
         logits = model(torch.from_numpy(np.ascontiguousarray(X, dtype=np.float32)))
@@ -22,7 +16,6 @@ def mlp_probabilities(model: RoleClassifier, X: np.ndarray) -> np.ndarray:
 
 
 def top_k_accuracy(y_true: np.ndarray, probs: np.ndarray, labels: list[str], k: int) -> float:
-    """Share of rows whose true label is among the k most probable."""
     top = np.argsort(-probs, axis=1)[:, :k]
     index = {label: i for i, label in enumerate(labels)}
     true = np.array([index[v] for v in y_true])
@@ -30,7 +23,7 @@ def top_k_accuracy(y_true: np.ndarray, probs: np.ndarray, labels: list[str], k: 
 
 
 def expected_calibration_error(y_true: np.ndarray, probs: np.ndarray, labels: list[str], bins: int = 10) -> float:
-    """Gap between confidence and accuracy, averaged over confidence bins (0 = perfectly calibrated)."""
+    """Confidence-accuracy gap averaged over bins (0 = perfectly calibrated)."""
     confidence = probs.max(axis=1)
     correct = np.array(labels)[probs.argmax(axis=1)] == y_true
     edges = np.linspace(0, 1, bins + 1)
@@ -43,7 +36,7 @@ def expected_calibration_error(y_true: np.ndarray, probs: np.ndarray, labels: li
 
 
 def summary(y_true: np.ndarray, y_pred: np.ndarray, probs: np.ndarray | None = None, labels: list[str] | None = None) -> dict:
-    """Accuracy and macro-F1, plus top-3 accuracy, calibration and mean confidence when probabilities are given."""
+    """Accuracy and F1; plus top-3 accuracy, ECE and mean confidence if probs given."""
     out = {
         "accuracy": float(accuracy_score(y_true, y_pred)),
         "macro_f1": float(f1_score(y_true, y_pred, average="macro", zero_division=0)),

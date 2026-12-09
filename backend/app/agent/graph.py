@@ -1,17 +1,11 @@
-"""LangGraph question flow and next_question() (spec 7.5, owner: B).
-
-Each call to next_question() runs the graph once:
+"""LangGraph question flow and next_question() (owner: B). One graph run per call:
 
     START -> route --"new"-------> select_topic -> retrieve_context -> generate_question -> END
-                   --"follow_up"-> generate_follow_up -> END
+                   --"follow_up"-> generate_follow_up -> END   (last score <= 2, not already a follow-up)
                    --"pending"---> END   (current question not answered yet)
-                   --"done"------> END   (max_questions reached)
+                   --"done"------> END   (max_questions reached; follow-ups count)
 
-Routing rules (spec 7.5):
-- last score <= 2 and that question was not a follow-up -> one follow-up
-- otherwise a new topic; difficulty goes up a level after a score >= 4
-  (and, as an addition, down a level after a score <= 2)
-- follow-ups count toward max_questions
+Difficulty goes up a level after a score >= 4, down after <= 2.
 """
 
 import logging
@@ -34,9 +28,6 @@ QUESTION_CHUNKS = 3
 DOC_CHUNKS = 2
 
 
-# --- LLM output formats -----------------------------------------------------
-
-
 class _QuestionOut(BaseModel):
     text: str
     context_chunk_ids: list[str] = []
@@ -44,9 +35,6 @@ class _QuestionOut(BaseModel):
 
 class _FollowUpOut(BaseModel):
     text: str
-
-
-# --- Helpers ----------------------------------------------------------------
 
 
 def _shift(level: Difficulty, step: int) -> Difficulty:
@@ -81,9 +69,6 @@ def _safe_retrieve(query: str, filters: dict, k: int) -> list[Chunk]:
         return []
 
 
-# --- Nodes ------------------------------------------------------------------
-
-
 def select_topic(state: InterviewState) -> dict:
     difficulty = state["current_difficulty"]
     if state["feedback"]:
@@ -100,7 +85,7 @@ def retrieve_context(state: InterviewState) -> dict:
     query = f"{topic['skill']} interview question for a {state['job'].title}"
     base = {"kind": "question", "interview_type": topic["type"]}
 
-    # Progressively relax filters until we have enough questions.
+    # Relax filters so sparse skills still get enough example questions.
     questions: list[Chunk] = []
     for filters in (
         {**base, "skill": topic["skill"], "difficulty": state["current_difficulty"]},
@@ -182,9 +167,6 @@ def generate_follow_up(state: InterviewState) -> dict:
     }
 
 
-# --- Graph ------------------------------------------------------------------
-
-
 def build_graph():
     g = StateGraph(InterviewState)
     g.add_node("select_topic", select_topic)
@@ -208,11 +190,9 @@ question_graph = build_graph()
 
 
 def next_question(state: InterviewState) -> Question | None:
-    """Spec 6.2. Returns the question to show now, or None when the interview is done.
+    """Question to show now (the same one until answered, even for concurrent calls), or None when done.
 
-    Updates state in place (asked, context, difficulty, ...). Calling it again
-    before the answer is submitted returns the same question, including when
-    two calls for the same session arrive at the same time.
+    Updates state in place.
     """
     with session_lock(state["session_id"]):
         state.update(question_graph.invoke(state))

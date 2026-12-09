@@ -1,8 +1,6 @@
 "use client";
 
-// Whether the backend can run interviews: Claude ready, Claude not set up or unreachable,
-// or the backend itself unreachable. One shared store, so the banner and
-// the setup page's "Analyze" button always agree, including after "Check again".
+// Shared readiness store (backend + Claude), so the banner and the Analyze button always agree.
 import { useCallback, useSyncExternalStore } from "react";
 import { getHealth, type Health } from "@/lib/api";
 
