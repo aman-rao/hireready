@@ -1,8 +1,6 @@
-"""Turn KB entries into Chroma records (spec 7.4, owner: B).
+"""Turn KB entries into Chroma records (owner: B).
 
-Questions are stored one per chunk. Docs are split into ~400-token chunks with
-~50-token overlap. Tokens are approximated as 0.75 words each, which is close
-enough for English prose and avoids depending on a specific tokenizer.
+One chunk per question; docs split into overlapping ~400-token chunks (1 token ~ 0.75 words).
 """
 
 from dataclasses import dataclass
@@ -21,7 +19,6 @@ class Record:
 
 
 def skill_key(skill: str) -> str:
-    """Case- and whitespace-insensitive form of a skill name, used for filtering."""
     return " ".join(skill.lower().split())
 
 

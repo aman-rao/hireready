@@ -1,7 +1,6 @@
 "use client";
 
-// A banner on every page whenever the app can't run real interviews with Claude:
-// the API key is missing or invalid, Claude is unreachable, or the backend is down.
+// Shown when interviews can't run: bad or missing API key, Claude unreachable, or backend down.
 import { useBackendStatus } from "@/lib/useBackendStatus";
 
 const SETUP = "Add a valid ANTHROPIC_API_KEY to the .env file in the project root, then restart the backend.";

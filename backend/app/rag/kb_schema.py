@@ -1,12 +1,4 @@
-"""Format of knowledge-base entries in backend/data/kb/*.jsonl (owner: B).
-
-One JSON object per line. Two kinds of entry:
-
-- "question": an interview question, stored as one chunk.
-- "doc": a short technical explainer, split into ~400-token chunks at ingestion.
-
-These fields become Chroma metadata, which the retriever filters on.
-"""
+"""Schema of data/kb/*.jsonl lines; the fields become Chroma metadata (owner: B)."""
 
 import hashlib
 from typing import Literal
@@ -23,10 +15,10 @@ KBInterviewType = Literal["technical", "behavioral"]
 class KBEntry(BaseModel):
     kind: KBKind
     text: str = Field(min_length=10)
-    source: str = Field(min_length=1)  # e.g. "seed-handwritten", "llm-generated-reviewed", a URL
-    skill: str = Field(min_length=1)  # canonical skill name, e.g. "Python"; behavioral uses a theme, e.g. "Teamwork"
+    source: str = Field(min_length=1)  # e.g. "seed-handwritten", "llm-generated-reviewed"
+    skill: str = Field(min_length=1)  # canonical name, e.g. "Python"; behavioral uses a theme
     interview_type: KBInterviewType
-    difficulty: Difficulty | None = None  # required for questions, optional for docs
+    difficulty: Difficulty | None = None
     title: str | None = None  # docs only
 
     @model_validator(mode="after")
@@ -39,6 +31,6 @@ class KBEntry(BaseModel):
 
     @property
     def id(self) -> str:
-        """Stable ID from content, so re-running ingestion never duplicates entries."""
+        """Content-derived, so re-running ingestion never duplicates entries."""
         key = f"{self.kind}|{self.skill}|{self.text.strip().lower()}"
         return hashlib.sha1(key.encode("utf-8")).hexdigest()[:16]

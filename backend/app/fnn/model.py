@@ -1,18 +1,6 @@
-"""The role classifier network (spec 7.3, owner: A).
+"""Role classifier MLP: 384 -> 256 -> ReLU -> Dropout -> 128 -> ReLU -> n_classes logits (owner: A).
 
-A feedforward network (multilayer perceptron) over a resume embedding:
-
-    Linear(384 -> 256) -> ReLU -> Dropout(0.3) -> Linear(256 -> 128) -> ReLU -> Linear(128 -> n_classes)
-
-It returns logits (unnormalised scores). There is no softmax layer:
-nn.CrossEntropyLoss applies log-softmax itself during training, and
-prediction applies softmax to get probabilities. This follows the PyTorch
-tutorial "Build the Neural Network".
-
-Inputs are standardised first: (x - mean) / scale, using statistics from the
-training set. Unit-length 384-d embeddings have tiny per-feature values
-(spread around 0.04), which slows MLP training. mean and scale are buffers,
-not trained parameters, so they are saved and loaded with the weights.
+Inputs are standardised with training-set mean/scale buffers (raw embedding values are tiny, which slows training).
 """
 
 import numpy as np
@@ -37,11 +25,11 @@ class RoleClassifier(nn.Module):
         )
 
     def fit_standardization(self, X: np.ndarray) -> None:
-        """Set mean and scale from training inputs. Features with no spread are left unscaled."""
+        """Set mean/scale from training inputs; constant features are left unscaled."""
         std = X.std(axis=0)
         self.mean.copy_(torch.from_numpy(X.mean(axis=0).astype(np.float32)))
         self.scale.copy_(torch.from_numpy(np.where(std < 1e-6, 1.0, std).astype(np.float32)))
 
     def forward(self, x: Tensor) -> Tensor:
-        """x: (batch, input_dim) embeddings -> (batch, n_classes) logits."""
+        """(batch, input_dim) -> (batch, n_classes) logits; no softmax (CrossEntropyLoss applies it)."""
         return self.layers((x - self.mean) / self.scale)

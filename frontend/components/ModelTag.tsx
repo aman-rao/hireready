@@ -1,7 +1,6 @@
 "use client";
 
-// Dark "under the hood" labels that show which course topic powers each part.
-// Toggled from the header's "How it works" button; off by default.
+// "How it works" labels naming the course topic behind each part (off by default).
 import { useSession } from "@/lib/session";
 
 export default function ModelTag({ children }: { children: React.ReactNode }) {

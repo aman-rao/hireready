@@ -1,17 +1,8 @@
-"""Skill-name normalisation (spec 5 / 7.1, owner: A).
-
-Every extracted skill is mapped to one canonical spelling, so that:
-- the skill gap compares like with like ("JS" on the resume matches
-  "JavaScript" in the job description), and
-- skill names match the knowledge base. Retrieval filters on the KB's skill
-  names (backend/data/kb), so KB_SKILLS must keep the KB's exact spelling.
-
-Skills that aren't in the map keep the extracted spelling.
-"""
+"""Skill-name normalisation to one canonical spelling, matching the knowledge base (owner: A)."""
 
 import re
 
-# The technical skills in the knowledge base, spelled exactly as in the KB.
+# Retrieval filters on these names: keep the KB's exact spelling (backend/data/kb).
 KB_SKILLS = [
     "Algorithms",
     "AWS",
@@ -37,10 +28,8 @@ KB_SKILLS = [
     "System Design",
 ]
 
-# Canonical name -> other ways it is written. Matching ignores case, spacing
-# and hyphens, so list each spelling once. Write each name in its usual
-# casing: names in CASE_SENSITIVE are searched for in free text in exactly
-# that casing (see find_skills()).
+# Canonical -> aliases. Matching ignores case/spacing/hyphens, but CASE_SENSITIVE
+# names are scanned in exactly the casing written here.
 SYNONYMS: dict[str, list[str]] = {
     # Skills in the knowledge base
     "Algorithms": ["Algorithm", "Algorithm Design"],
@@ -69,7 +58,7 @@ SYNONYMS: dict[str, list[str]] = {
     "Statistics": ["Stats", "Statistical Analysis", "Statistical Modeling", "Statistical Modelling",
                    "Applied Statistics", "Probability and Statistics", "Hypothesis Testing"],
     "System Design": ["Systems Design", "Distributed Systems", "Software Architecture", "System Architecture"],
-    # Common skills outside the knowledge base: spelling only
+    # Outside the knowledge base: spelling only
     "TensorFlow": [],
     "Keras": [],
     "scikit-learn": ["sklearn", "scikit learn", "scikit"],
@@ -104,17 +93,16 @@ EXPANSIONS: dict[str, list[str]] = {
     "dsa": ["Data Structures", "Algorithms"],
 }
 
-# Never searched for in free text (find_skills): too likely to be ordinary words.
+# Never scanned in free text: too likely to be ordinary words.
 NO_SCAN = {"Go", "R", "Node", "Torch", "Stats", "Containers", "Version Control", "Algorithm"}
-# Searched for in free text only in this exact casing, because in other
-# casings they are ordinary words or abbreviations ("react", "rest", "ml").
+# Scanned only in this exact casing; otherwise ordinary words ("react", "rest").
 CASE_SENSITIVE = {"React", "Excel", "Spark", "REST", "ML", "DL", "DNN", "TS", "ETL", "EKS", "AKS"}
 
 CANONICAL_SKILLS = list(SYNONYMS)
 
 
 def _key(name: str) -> str:
-    """Lookup key: lower case, hyphens and underscores as spaces, single spaces, no trailing punctuation."""
+    """Lookup key: lower case, dashes/underscores as single spaces, no trailing punctuation."""
     name = re.sub(r"[-_‐-―]", " ", name.lower())
     return " ".join(name.split()).strip(" .,;:")
 
@@ -126,7 +114,7 @@ for _canonical, _aliases in SYNONYMS.items():
 
 
 def _variants(name: str) -> list[str]:
-    """Keys to try, most specific first: as given, without "(...)", without a version number."""
+    """Keys to try: as given, without "(...)", without a version number."""
     key = _key(name)
     no_paren = _key(re.sub(r"\(.*?\)", " ", name))
     out = [key, no_paren]
@@ -135,22 +123,16 @@ def _variants(name: str) -> list[str]:
     return [k for k in dict.fromkeys(out) if k]
 
 
-ALTERNATIVE_SEP = " or "  # "PyTorch or TensorFlow": the job accepts either skill
+ALTERNATIVE_SEP = " or "  # "PyTorch or TensorFlow": the job accepts either
 
 
 def alternatives(skill: str) -> list[str]:
-    """The skills an entry accepts: ["PyTorch", "TensorFlow"] for "PyTorch or TensorFlow", else [skill]."""
+    """Split "PyTorch or TensorFlow" into ["PyTorch", "TensorFlow"]."""
     return [p.strip() for p in re.split(r"\s+or\s+", skill, flags=re.IGNORECASE) if p.strip()]
 
 
 def normalize_skill(name: str) -> list[str]:
-    """Canonical name(s) for one extracted skill.
-
-    Usually one name; a phrase like "Data Structures and Algorithms" gives two.
-    Alternatives stay one entry with each part normalised: "pytorch or TF" ->
-    ["PyTorch or TF"]. Unknown skills keep their spelling; all-lowercase ones
-    are capitalised.
-    """
+    """Canonical name(s) for one skill; "DSA" gives two, "A or B" stays one entry."""
     name = " ".join(name.split())
     if not name:
         return []
@@ -169,12 +151,11 @@ def normalize_skill(name: str) -> list[str]:
 
 
 def normalize_skills(skills: list[str]) -> list[str]:
-    """Normalise a list of skills, removing duplicates and keeping first-seen order."""
     return dedupe([canonical for skill in skills for canonical in normalize_skill(skill)])
 
 
 def dedupe(items: list[str]) -> list[str]:
-    """Strip whitespace, drop empties and case-insensitive duplicates; keep first-seen order."""
+    """Case-insensitive dedupe, first-seen order; also collapses whitespace and drops empties."""
     seen, out = set(), []
     for item in items:
         item = " ".join(item.split())
@@ -184,13 +165,11 @@ def dedupe(items: list[str]) -> list[str]:
     return out
 
 
-# --- Finding skills in free text (rule-based fallback) ----------------------
+# Finding skills in free text (rule-based fallback)
 
 
 def _pattern(name: str) -> re.Pattern:
-    # Whole-word match that treats + and # as word characters, so "Java" doesn't
-    # match inside "JavaScript", "Git" not inside "GitHub", "C" not inside "C++".
-    # Spaces and hyphens are interchangeable ("Machine-Learning").
+    # Whole word, with + and # as word chars so "C" doesn't match "C++"; spaces ~ hyphens.
     body = r"[\s-]+".join(re.escape(part) for part in re.split(r"[\s-]+", name))
     flags = 0 if name in CASE_SENSITIVE else re.IGNORECASE
     return re.compile(rf"(?<![\w+#]){body}(?![\w+#])", flags)
@@ -205,7 +184,7 @@ _SCAN = [
 
 
 def find_skills(text: str) -> list[str]:
-    """Canonical skills mentioned in free text, in order of first appearance."""
+    """Canonical skills in free text, in order of first appearance."""
     hits: list[tuple[int, int, str]] = []
     for order, (pattern, canonical) in enumerate(_SCAN):
         match = pattern.search(text)

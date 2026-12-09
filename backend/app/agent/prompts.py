@@ -1,11 +1,4 @@
-"""Prompt templates for the interview agent (spec 7.5, owner: B).
-
-Each task has a SYSTEM prompt and a USER template filled with str.format().
-Every prompt asks for JSON only, so the output can be validated with Pydantic.
-Literal braces in the JSON examples are doubled ({{ }}) for str.format().
-"""
-
-# --- Question generation ---------------------------------------------------
+"""Prompt templates for the interview agent (owner: B). JSON braces are doubled for str.format()."""
 
 QUESTION_SYSTEM = """\
 You are an experienced interviewer for the role described below. You ask one \
@@ -36,8 +29,6 @@ Return JSON:
 {{"text": "<the question>", "context_chunk_ids": ["<ids of chunks you used>"]}}"""
 
 
-# --- Follow-up --------------------------------------------------------------
-
 FOLLOW_UP_SYSTEM = """\
 You are an interviewer. The candidate's last answer was weak. Ask exactly one \
 short follow-up that gives them a fair chance to fill the most important gap. \
@@ -60,8 +51,6 @@ Main gaps identified:
 Return JSON:
 {{"text": "<the follow-up question>"}}"""
 
-
-# --- Answer evaluation ------------------------------------------------------
 
 EVALUATE_SYSTEM = """\
 You are a strict but fair interview coach. Score the candidate's answer using \
@@ -98,8 +87,6 @@ Return JSON:
   "model_answer_outline": "<3-5 bullet outline of a strong answer>"}}"""
 
 
-# --- Final report -----------------------------------------------------------
-
 REPORT_SYSTEM = """\
 You are an interview coach writing a short, practical prep plan after a mock \
 interview. Prioritise the weakest areas and the skills the role needs that the \
@@ -121,7 +108,6 @@ Return JSON:
 
 
 def format_chunks(chunks) -> str:
-    """Render retrieved Chunk objects as numbered reference text for a prompt."""
     if not chunks:
         return "(none)"
     return "\n\n".join(f"[{c.id}] ({c.source})\n{c.text}" for c in chunks)

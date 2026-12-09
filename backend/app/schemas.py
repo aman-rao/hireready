@@ -1,4 +1,4 @@
-"""Shared interface contracts (spec section 6.1). Changes need agreement from affected owners."""
+"""Shared interface contracts. Changes need agreement from affected owners."""
 
 from typing import Literal
 
@@ -34,7 +34,7 @@ class FitPrediction(BaseModel):
     predicted_role: str
     confidence: float  # 0-1
     top_roles: list[tuple[str, float]]
-    unusual: bool = False  # the VAE finds the resume unlike the training resumes: trust the role less
+    unusual: bool = False  # VAE flags the resume as out-of-distribution
 
 
 class SkillGap(BaseModel):
@@ -58,7 +58,7 @@ class Question(BaseModel):
     skill: str | None = None
     difficulty: Difficulty
     is_follow_up: bool = False
-    context_chunk_ids: list[str] = []  # for showing RAG grounding in the UI
+    context_chunk_ids: list[str] = []  # RAG grounding shown in the UI
 
 
 class Feedback(BaseModel):

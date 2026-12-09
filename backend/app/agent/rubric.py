@@ -1,8 +1,4 @@
-"""Answer-evaluation rubric (spec 7.5, owner: B).
-
-Each answer is scored 1-5 overall. The criteria guide the LLM's judgement and
-appear in the prompt; the per-criterion notes are not returned separately.
-"""
+"""Answer-evaluation rubric for the grading prompt; one overall 1-5 score (owner: B)."""
 
 TECHNICAL_CRITERIA = {
     "correctness": "Are the facts and reasoning right? Any errors or misconceptions?",
@@ -28,7 +24,6 @@ SCORE_SCALE = {
 
 
 def format_rubric(question_type: str) -> str:
-    """Render the rubric for a question type ("technical" or "behavioral") as prompt text."""
     criteria = BEHAVIORAL_CRITERIA if question_type == "behavioral" else TECHNICAL_CRITERIA
     lines = ["Criteria:"]
     lines += [f"- {name}: {desc}" for name, desc in criteria.items()]

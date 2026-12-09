@@ -1,16 +1,4 @@
-"""Training the role classifier (spec 7.3, owner: A).
-
-Follows the PyTorch tutorials "Datasets & DataLoaders" and "Optimizing Model
-Parameters": a DataLoader over the cached embeddings, CrossEntropyLoss, the
-Adam optimiser, and the tutorial's train and evaluation loops.
-
-PyTorch has no built-in early stopping, so train() uses the standard pattern:
-check the validation loss after every epoch, keep a copy of the best weights,
-stop after `patience` epochs without improvement, and restore the best weights.
-
-The encoder is frozen: only the MLP is trained, on embeddings computed once by
-app/fnn/data.py.
-"""
+"""Train the role classifier on frozen embeddings: Adam + CrossEntropyLoss, early stopping on val loss (owner: A)."""
 
 import copy
 import random
@@ -30,12 +18,12 @@ class TrainConfig:
     """Defaults were chosen on the validation set (macro-F1, mean of 3 seeds)."""
 
     learning_rate: float = 3e-4
-    weight_decay: float = 1e-3  # L2 penalty through Adam
-    label_smoothing: float = 0.1  # softens targets so the model doesn't become overconfident early
+    weight_decay: float = 1e-3
+    label_smoothing: float = 0.1  # curbs overconfidence
     batch_size: int = 64
     max_epochs: int = 200
-    patience: int = 10  # epochs without validation-loss improvement before stopping
-    dropout: float = 0.3  # spec 7.3
+    patience: int = 10  # epochs without val-loss improvement before stopping
+    dropout: float = 0.3
     seed: int = 42
 
 
@@ -50,8 +38,8 @@ class EpochStats:
 
 @dataclass
 class TrainResult:
-    model: RoleClassifier  # with the best weights restored
-    labels: list[str]  # class index -> role name
+    model: RoleClassifier  # best weights restored
+    labels: list[str]
     config: TrainConfig
     best_epoch: int
     history: list[EpochStats] = field(default_factory=list)
@@ -75,7 +63,6 @@ def set_seed(seed: int) -> None:
 
 
 def encode_labels(y: np.ndarray, labels: list[str]) -> torch.Tensor:
-    """Role names -> class indices, using the order of `labels`."""
     index = {label: i for i, label in enumerate(labels)}
     return torch.tensor([index[v] for v in y], dtype=torch.long)
 
@@ -87,7 +74,7 @@ def _loader(X: np.ndarray, targets: torch.Tensor, batch_size: int, shuffle: bool
 
 
 def train_loop(loader: DataLoader, model: nn.Module, loss_fn: nn.Module, optimizer: torch.optim.Optimizer) -> float:
-    """One epoch of training; returns the mean loss over the epoch."""
+    """One training epoch; returns the mean loss."""
     model.train()
     total, n = 0.0, 0
     for X, y in loader:
@@ -101,7 +88,7 @@ def train_loop(loader: DataLoader, model: nn.Module, loss_fn: nn.Module, optimiz
 
 
 def evaluate(loader: DataLoader, model: nn.Module, loss_fn: nn.Module) -> tuple[float, np.ndarray, np.ndarray]:
-    """Mean loss, true classes and predicted classes over a data loader (no gradient tracking)."""
+    """(mean loss, true classes, predicted classes)."""
     model.eval()
     total, n, true, pred = 0.0, 0, [], []
     with torch.no_grad():
@@ -126,11 +113,7 @@ def train(
     config: TrainConfig | None = None,
     log=None,
 ) -> TrainResult:
-    """Train a RoleClassifier with Adam and early stopping on validation loss.
-
-    labels fixes the class order (index -> role name). log, if given, is called
-    with each epoch's EpochStats.
-    """
+    """Train with early stopping, restoring the best weights. log(EpochStats) is called per epoch."""
     config = config or TrainConfig()
     set_seed(config.seed)
     t_train, t_val = encode_labels(y_train, labels), encode_labels(y_val, labels)
@@ -138,7 +121,7 @@ def train(
     val_loader = _loader(X_val, t_val, config.batch_size, shuffle=False, seed=config.seed)
 
     model = RoleClassifier(input_dim=X_train.shape[1], n_classes=len(labels), dropout=config.dropout)
-    model.fit_standardization(X_train)  # training split only, so validation and test stay unseen
+    model.fit_standardization(X_train)  # train split only, to avoid leakage
     loss_fn = nn.CrossEntropyLoss(label_smoothing=config.label_smoothing)
     optimizer = torch.optim.Adam(model.parameters(), lr=config.learning_rate, weight_decay=config.weight_decay)
 
@@ -168,7 +151,7 @@ def train(
 
 
 def main() -> None:
-    """Train with the default settings, evaluate once on the test set, and save the model files."""
+    """Train with defaults, evaluate once on test, save the model files."""
     from app.fnn import evaluate
     from app.fnn.artifacts import MODELS_DIR, save_model
     from app.fnn.data import load_prepared

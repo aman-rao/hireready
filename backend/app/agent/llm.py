@@ -1,15 +1,6 @@
-"""LLM client (owner: B).
+"""Claude client (owner: B): complete_json() returns a validated Pydantic object; no offline mode.
 
-One function, complete_json(), returns a validated Pydantic object from Claude,
-using the Anthropic SDK's structured outputs (messages.parse). Every LLM step
-in the app goes through Claude; there is no offline or canned-response mode.
-When Claude can't be used, calls raise LLMConfigError (missing or invalid key,
-unknown model) or LLMError (temporary: network, rate limit, outage), and the
-API turns those into clear messages for the user.
-
-Settings in .env:
-- ANTHROPIC_API_KEY: your key from console.anthropic.com
-- LLM_MODEL: optional; defaults to claude-haiku-5-5 (cheap and fast).
+.env: ANTHROPIC_API_KEY, optional LLM_MODEL (default claude-haiku-5-5).
 """
 
 import logging
@@ -25,16 +16,16 @@ log = logging.getLogger(__name__)
 T = TypeVar("T", bound=BaseModel)
 
 DEFAULT_MODEL = "claude-haiku-5-5"
-MAX_TOKENS = 16000  # room for thinking plus the JSON answer; you pay only for tokens used
+MAX_TOKENS = 16000  # thinking plus the JSON answer
 Effort = Literal["low", "medium", "high"]
 
 
 class LLMError(RuntimeError):
-    """A Claude call failed. Usually temporary (rate limit, network, outage): retrying can help."""
+    """A Claude call failed, usually temporarily; retrying can help."""
 
 
 class LLMConfigError(LLMError):
-    """Claude isn't usable as configured (missing or invalid key, unknown model). Retrying won't help."""
+    """Claude is misconfigured (bad/missing key, unknown model); retrying won't help."""
 
 
 def model() -> str:
@@ -45,28 +36,21 @@ def model() -> str:
 def _client():
     import anthropic
 
-    # Reads ANTHROPIC_API_KEY (or an `ant auth login` profile) from the environment.
+    # Uses ANTHROPIC_API_KEY or an `ant auth login` profile.
     return anthropic.Anthropic()
 
 
-# --- Status check -----------------------------------------------------------
-# Lets the API refuse to start an interview Claude can't run, instead of
-# failing on question 1, and lets the UI say what is wrong.
+# Lets the API refuse an interview Claude can't run, rather than fail on question 1.
 
 _status_lock = threading.Lock()
 _status: tuple[float, dict] | None = None
-RECHECK_SECONDS = 30  # how soon a failed check is retried (e.g. after the network comes back)
+RECHECK_SECONDS = 30  # how soon a failed check is retried
 
 
 def check_llm(force: bool = False) -> dict:
-    """{"provider", "model", "ready", "kind", "reason"}: whether Claude can be called.
+    """Return {"provider", "model", "ready", "kind", "reason"}; kind is "ok", "config" or "unavailable".
 
-    kind: "ok", "config" (fix .env: missing or invalid key, unknown model) or
-    "unavailable" (network or API trouble; may pass on retry).
-
-    Checks the key and model with the Models API (a lookup, not a generation,
-    so it costs nothing). A successful result is cached for the process; a
-    failed one is re-checked after RECHECK_SECONDS.
+    Free Models API lookup; success is cached, failure re-checked after RECHECK_SECONDS.
     """
     global _status
     with _status_lock:
@@ -88,7 +72,7 @@ def _check() -> dict:
     try:
         _client().models.retrieve(model(), timeout=10)
         status.update(ready=True, kind="ok")
-    except TypeError as e:  # the SDK raises TypeError when it finds no credentials at all
+    except TypeError as e:  # SDK raises TypeError when there are no credentials
         if "authentication" not in str(e).lower():
             raise
         status["reason"] = "No Anthropic API key found."
@@ -103,15 +87,8 @@ def _check() -> dict:
     return status
 
 
-# --- Calls ------------------------------------------------------------------
-
 def complete_json(system: str, user: str, schema: type[T], *, effort: Effort = "low") -> T:
-    """Ask Claude for output matching schema. Retries once if validation fails.
-
-    effort controls how much Claude thinks before answering: "low" for simple
-    generation, "medium" where judgement matters (e.g. grading answers).
-    Raises LLMConfigError or LLMError when Claude can't produce an answer.
-    """
+    """Retries once on invalid output. Raises LLMConfigError / LLMError."""
     import anthropic
 
     last_error: Exception | None = None
@@ -128,7 +105,7 @@ def complete_json(system: str, user: str, schema: type[T], *, effort: Effort = "
         except (anthropic.AuthenticationError, anthropic.PermissionDeniedError) as e:
             raise LLMConfigError("Anthropic rejected the API key.") from e
         except TypeError as e:
-            # The SDK raises TypeError when it finds no credentials at all.
+            # SDK raises TypeError when there are no credentials.
             if "authentication" not in str(e).lower():
                 raise
             raise LLMConfigError("No Anthropic API key found.") from e

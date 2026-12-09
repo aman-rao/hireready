@@ -1,15 +1,6 @@
-"""Saving and loading the trained role classifier (spec 7.3, owner: A).
+"""Save/load the role classifier: fnn.pt (state_dict) + label_map.json (labels and metadata) (owner: A).
 
-Two files in backend/models/, committed so teammates don't need to retrain:
-- fnn.pt: the model's state_dict (weights plus the input standardisation),
-  saved and loaded as in the PyTorch tutorial "Save and Load the Model".
-  Loading uses weights_only=True, so the file can't run code.
-- label_map.json: class index -> role name, plus everything needed to check
-  the model is used correctly: how its input features are made, the network
-  shape, training settings, the data it was trained on, and test metrics.
-
-load_model() refuses a model whose features don't match the current encoder
-and text preparation: the model's predictions would be wrong but would look normal.
+load_model() refuses a model whose feature settings differ from the current ones.
 """
 
 import json
@@ -31,7 +22,7 @@ class ModelMismatchError(RuntimeError):
 
 
 def save_model(result, test_metrics: dict, data_info: dict, models_dir: Path = MODELS_DIR) -> Path:
-    """Write fnn.pt and label_map.json for a train.TrainResult. Returns the directory."""
+    """Write fnn.pt and label_map.json for a train.TrainResult."""
     models_dir.mkdir(parents=True, exist_ok=True)
     model = result.model
     torch.save(model.state_dict(), models_dir / WEIGHTS_FILE)
@@ -51,11 +42,7 @@ def save_model(result, test_metrics: dict, data_info: dict, models_dir: Path = M
 
 
 def load_model(models_dir: Path = MODELS_DIR) -> tuple[RoleClassifier, list[str], dict]:
-    """(model in eval mode, class index -> role name, saved metadata).
-
-    Raises FileNotFoundError if the files are missing, and ModelMismatchError
-    if the model was trained on differently made features (retrain it).
-    """
+    """(model in eval mode, labels, metadata). Raises FileNotFoundError or ModelMismatchError."""
     info = json.loads((models_dir / LABELS_FILE).read_text(encoding="utf-8"))
     current = feature_metadata()
     if info["features"] != current:

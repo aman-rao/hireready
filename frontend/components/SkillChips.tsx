@@ -1,5 +1,4 @@
-// Missing vs matched skills differ by shape and icon as well as color,
-// so they stay distinguishable in grayscale and for colorblind users.
+// Missing vs matched differ by shape and icon, not just color (grayscale / colorblind safe).
 type Kind = "missing" | "matched" | "extra";
 
 const styles: Record<Kind, string> = {

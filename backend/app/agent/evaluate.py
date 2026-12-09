@@ -1,4 +1,4 @@
-"""Answer evaluation (spec 6.2 / 7.5, owner: B)."""
+"""Answer evaluation (owner: B)."""
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -8,7 +8,7 @@ from app.agent.rubric import format_rubric
 from app.agent.state import InterviewState, session_lock
 from app.schemas import Chunk, Feedback, Question
 
-MAX_POINTS = 3  # strengths / improvements shown per answer, so the feedback screen stays readable
+MAX_POINTS = 3  # keeps the feedback screen readable
 
 class _EvalOut(BaseModel):
     score: int = Field(ge=1, le=5)
@@ -24,11 +24,7 @@ class _EvalOut(BaseModel):
 
 
 def evaluate(question: Question, answer: str, context: list[Chunk]) -> Feedback:
-    """Spec 6.2. Score one answer against the rubric with Claude.
-
-    Raises LLMConfigError / LLMError if Claude can't grade it; nothing is
-    recorded then, so the same answer can be submitted again.
-    """
+    """Raises LLMConfigError / LLMError; nothing is recorded, so the answer can be resubmitted."""
     if not answer.strip():
         return Feedback(
             question_id=question.id,
@@ -61,11 +57,7 @@ def evaluate(question: Question, answer: str, context: list[Chunk]) -> Feedback:
 
 
 def submit_answer(state: InterviewState, question_id: str, answer: str) -> Feedback:
-    """Convenience for the API layer: evaluate the current question and record the result in state.
-
-    Raises ValueError if question_id is not the question currently waiting for an
-    answer (including a second submission of the same answer).
-    """
+    """Evaluate and record the current answer. Raises ValueError for a stale or repeated question_id."""
     with session_lock(state["session_id"]):
         if len(state["asked"]) <= len(state["answers"]):
             raise ValueError("no question is waiting for an answer")

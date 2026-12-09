@@ -1,18 +1,6 @@
-"""Is this resume unlike the training resumes? Saving, loading and scoring the VAE (owner: A).
+"""Save/load/score the resume VAE; sets FitPrediction.unusual (advisory only) (owner: A).
 
-The role classifier always picks one of its roles, even for a resume unlike
-anything it was trained on, and its softmax confidence is often high on such
-inputs (Hendrycks & Gimpel, 2017). The VAE models what training resumes look
-like; a resume it reconstructs badly (score above the saved threshold) gets
-FitPrediction.unusual = True, and the dashboard tells the user to treat the
-role prediction with caution. Advisory only: it blocks nothing.
-
-Files in backend/models/, committed next to fnn.pt:
-- vae.pt: the state_dict (weights plus input standardisation), loaded with weights_only=True
-- vae_meta.json: network shape, novelty threshold, feature metadata, training settings, metrics
-
-Loading refuses a model whose features don't match the current encoder, the
-same check as app/fnn/artifacts.load_model(). Call load_vae() at app startup.
+Softmax confidence is often high even on unfamiliar inputs, hence this separate check.
 """
 
 import json
@@ -57,11 +45,7 @@ def save_vae(model: ResumeVAE, threshold: float, training: dict, metrics: dict, 
 
 
 def load_vae(models_dir: Path = MODELS_DIR) -> tuple[ResumeVAE, float]:
-    """Load the saved VAE (once) and return (model in eval mode, threshold). Safe to call from several threads.
-
-    Raises FileNotFoundError if the files are missing, and ModelMismatchError if
-    the model was trained on differently made features (retrain it).
-    """
+    """(model, threshold), loaded once; thread-safe. Raises FileNotFoundError or ModelMismatchError."""
     global _loaded
     if _loaded is None:
         with _lock:
@@ -83,7 +67,7 @@ def load_vae(models_dir: Path = MODELS_DIR) -> tuple[ResumeVAE, float]:
 
 
 def unusual_vectors(X: np.ndarray) -> np.ndarray:
-    """Boolean per row of X (resume embeddings from features.resume_vectors): True if above the threshold."""
+    """Per-row bool for resume embeddings: True if the novelty score is above the threshold."""
     model, threshold = load_vae()
     with torch.inference_mode():
         scores = model.score(torch.from_numpy(np.ascontiguousarray(X, dtype=np.float32))).numpy()
@@ -91,5 +75,4 @@ def unusual_vectors(X: np.ndarray) -> np.ndarray:
 
 
 def resume_is_unusual(text: str) -> bool:
-    """True if the resume text is unlike the resumes the role classifier was trained on."""
     return bool(unusual_vectors(resume_vectors([text]))[0])

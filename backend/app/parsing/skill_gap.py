@@ -1,15 +1,6 @@
-"""Skill gap between a resume and a job description (spec 6.2, owner: A).
+"""Skill gap between a resume and a job description, by canonical skill name (owner: A).
 
-Plain set logic on canonical skill names (see skills.py), so the result is
-deterministic and easy to explain on the dashboard.
-
-Order matters: the interview agent (app/agent/topics.py) asks about missing
-skills first, then matched ones, in list order. Lists therefore follow the
-job description's order, with required skills before nice-to-have ones.
-
-A job skill can name alternatives ("PyTorch or TensorFlow"). It counts as
-matched if the candidate has any of them, and is listed under matched by the
-one they have.
+Order matters: the agent asks in list order, so lists follow the JD, required first.
 """
 
 from app.parsing.skills import alternatives, normalize_skills
@@ -17,15 +8,7 @@ from app.schemas import CandidateProfile, JobProfile, SkillGap
 
 
 def compute_skill_gap(c: CandidateProfile, j: JobProfile) -> SkillGap:
-    """Spec 6.2. Compare the candidate's skills with the job's.
-
-    - matched: job skills (required, then nice-to-have) the candidate has
-    - missing: required skills the candidate lacks, then nice-to-have ones
-    - extra:   candidate skills the job doesn't mention, in resume order
-
-    Skills are compared by canonical name, case-insensitively, so "JS" on the
-    resume matches "JavaScript" in the job description.
-    """
+    """An "A or B" job skill is matched by either, listed under the one the candidate has."""
     resume = normalize_skills(c.skills)
     required = normalize_skills(j.required_skills)
     required_keys = {s.lower() for s in required}

@@ -1,9 +1,4 @@
-"""Prompt templates for resume and job-description extraction (spec 7.1, owner: A).
-
-Same conventions as app/agent/prompts.py: a SYSTEM prompt plus a USER template
-filled with str.format(), JSON-only answers validated with Pydantic, and
-literal braces doubled ({{ }}) for str.format().
-"""
+"""Prompts for resume and job-description extraction (owner: A). USER templates use str.format()."""
 
 RESUME_SYSTEM = """\
 You extract structured information from a candidate's resume.

@@ -1,4 +1,4 @@
-"""Interview agent (owner: B). The functions C's API layer calls."""
+"""Interview agent (owner: B): the functions the API layer calls."""
 
 from app.agent.evaluate import evaluate, submit_answer
 from app.agent.graph import next_question
